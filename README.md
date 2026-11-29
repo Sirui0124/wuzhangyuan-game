@@ -55,7 +55,7 @@ AI 代理自动启动或复用，监听本机 8787。首次配置使用 `GameSta
 | `tools/` | 本地服务、校验、美术与视频工具 |
 | `outputs/` | 本地测试报告、截图、备份与草稿归档，Git 忽略 |
 
-默认第一章读取 `content/chapters/wuzhang/chapter-one.branch.json`，采用新版小甲—魏延对话链、四结局及最终AI输入；仅保留营帐醒来短片，其余用图片对白。`chapter-one.script.json` 与 `chapter-one.flow.json` 保留作旧存档兼容和共用外壳元数据，新版推进不再走旧探索路线。实现位于 `GameStarter/web-demo/src/chapters/chapter-one/`，见[新版接入与影片取舍](docs/design/CHAPTER-ONE-MAINLINE-20261117.md)。`game.ts` 负责装配，`game/` 负责界面，`chapters/catalog.ts` 统一关卡目录。旧版网页入口已移除。详见[代码架构](docs/architecture/README.md)和[本次整理与 review](docs/architecture/REVIEW-20261023.md)。
+第一章读取 `content/chapters/wuzhang/chapter-one.branch.json`，采用新版小甲—魏延对话链、四结局及最终AI输入；营帐开场、问责与结局等节点使用现行影片，具体选择见该章剧情配置。`chapter-one.script.json` 与 `chapter-one.flow.json` 保留作旧存档兼容和共用外壳元数据，新版推进不再走旧探索路线。实现位于 `GameStarter/web-demo/src/chapters/chapter-one/`，见[新版接入与影片取舍](docs/design/CHAPTER-ONE-MAINLINE-20261117.md)。`game.ts` 负责装配，`game/` 负责界面，`chapters/catalog.ts` 统一关卡目录。旧版网页入口已移除。详见[代码架构](docs/architecture/README.md)和[本次整理与 review](docs/architecture/REVIEW-20261023.md)。
 
 架构检查阻止错误导入、章节交叉依赖和运行时循环依赖；文件规模只作提示。原资源路径和 `.meta` 保留；`library`、`temp`、`.build`、`.cache`、`node_modules` 为本机生成内容。剧情 JSON 和历史审阅稿保持编辑结构，不按程序文件行数拆碎。
 
