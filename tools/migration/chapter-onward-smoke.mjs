@@ -8,25 +8,9 @@ const build=resolve('GameStarter/web-demo/.build');
 const mod=path=>import(pathToFileURL(resolve(build,'GameStarter/web-demo/src',path)));
 const read=name=>JSON.parse(readFileSync(resolve(build,'story',name),'utf8'));
 const {chapterOnward}=await mod('game/chapter-onward.js');
-const {GrainSession}=await mod('chapters/chapter-two/session.js');
-const {parseJudgment}=await mod('chapters/chapter-two/open-dialogue.js');
 const {JietingSession,createJietingPlaytest}=await mod('chapters/chapter-three/session.js');
-const grain=read('chapter-two.films.json'),rubric=read('chapter-two.films-rubric.json'),third=read('chapter-three.story.json');
+const third=read('chapter-three.story.json');
 const cases=[];
-for(const [good,action,early] of [[true,'A',false],[false,'A',false],[true,'B',false],[false,'B',false],[true,'A',true],[true,'C',false]]){
- const s=new GrainSession(grain,undefined,rubric,false);
- for(let i=0;i<180&&s.current.kind!=='finish';i++){
-  const n=s.current;
-  if(n.kind==='open'){
-   const input='你先停手，我陪你把实情和各人责任如实报上去，但不保证免责。';
-   s.submit(parseJudgment(JSON.stringify({valid:true,scores:Object.fromEntries(['trust','rigor','responsibility'].map((k,i)=>[k,{delta:good?2:i===1?0:2,quote:input,reason:'受控测试'}]))}),input,s.currentRubric));
-  }
-  const pick=n.id==='UI-N1'?(good?'N1-A':'N1-B'):n.id==='UI-N2'?(early?'N2-B':good?'N2-A':'N2-C'):n.id==='UI-N3'?(good?'N3-B':'N3-A'):n.id==='UI-N4'?'N4-B':n.id==='UI-N5'?'N5-'+action:n.id==='UI-EARLY'?'early-stop':n.id==='UI-FALLBACK'?'fallback-case':n.options?.[0]?.id;
-  assert.equal(s.advance(n.kind==='choice'?pick:undefined),true,n.id);
- }
- assert.equal(s.current.kind,'finish');
- cases.push({chapter:'grain',ending:s.current.ending,key:'grain-chapter-two-films-v1',save:s.state,next:'jieting'});
-}
 const defaults={'JT-Q1':'JT-O018','JT-Q2':'JT-O031','JT-Q3':'JT-O093','JT-Q4':'JT-O111','JT-R1-FIXED':'JT-O132','JT-R2-FIXED':'JT-O167','JT-R3-FIXED':'JT-O198','JT-R4-FIXED':'r4-none','JT-R5-FIXED':'r5-none','JT-ROUTE-CHOICE':'JT-O228','JT-WITHDRAW-FIXED':'JT-O232','JT-WITHDRAW-REPLY':'withdraw-facts','JT-LAST-TASK':'JT-O251','JT-GUARD-CONFIRM':'guard-go','JT-LURE-METHOD':'JT-O278','JT-LURE-CONFIRM':'JT-O305','JT-LURE-SIGNAL':'lure-wait-signal','JT-RETREAT-CHOICE':'JT-O372'};
 for(const mode of ['withdrawal','dead','lure']){
  const s=mode==='dead'?new JietingSession(third,undefined,{aiEnabled:false}):createJietingPlaytest(third,mode,{aiEnabled:false});
@@ -37,7 +21,7 @@ for(const mode of ['withdrawal','dead','lure']){
 }
 for(const ending of third.endings.filter(e=>!e.success))assert.equal(chapterOnward('jieting',ending.id),null);
 assert.equal(chapterOnward('yiling','reception-loss'),null);
-for(const ending of ['safe'])assert.equal(chapterOnward('wuzhang',ending).href,'/?chapter=grain');
+for(const ending of ['safe'])assert.equal(chapterOnward('wuzhang',ending).href,'/?chapter=jieting');
 const out=resolve('outputs/chapter-onward-20261028');mkdirSync(out,{recursive:true});
 const server=createStaticServer({root:build});await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base=`http://127.0.0.1:${server.address().port}`,browser=await chromium.launch({channel:'chrome',headless:true}),errors=[],checks=[];
@@ -50,7 +34,6 @@ try{
   await p.goto(base+'/?chapter='+c.chapter);await p.locator('[data-action=onward]').click();
   await p.locator('[data-chapter-onward]').waitFor();const copy=await p.locator('.chapter-onward-copy').innerText();
   assert.equal(await p.locator('[data-chapter-onward]').getAttribute('href'),'/?chapter='+c.next);
-  if(c.chapter==='grain')assert.match(copy,/根本的差距是国力/);
   if(c.chapter==='jieting'){assert.match(copy,/没有十足的把握/);assert.match(copy,c.ending==='hold-masu-dies'?/马谡却没能回来/:/马谡.*活/);}
   await p.screenshot({path:resolve(out,c.chapter+'-'+c.ending+'.png')});
   await p.locator('[data-action=close-modal]').click();assert.equal(await p.locator('[data-chapter-onward]').count(),0);

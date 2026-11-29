@@ -19,9 +19,8 @@ try {
  assert.deepEqual(prefs,{sandbox:true,nodeIntegration:false,contextIsolation:true});
  const settings=await page.evaluate(async()=>{const r=await fetch('http://127.0.0.1:8787/api/game/settings');const v=await r.json();return {status:r.status,hasKey:!!v.apiKey};});
  assert.deepEqual(settings,{status:200,hasKey:false});
- await page.goto('http://127.0.0.1:8812/?chapter=grain&playtest=open1');
- await page.locator('video').waitFor();assert.equal(new URL(page.url()).searchParams.has('playtest'),false);
- await page.locator('[data-cinema-action=toggle]').click();
+ await page.goto('http://127.0.0.1:8812/?chapter=jieting&playtest=reinforcement');
+ await page.locator('.game-hud').waitFor();assert.equal(new URL(page.url()).searchParams.has('playtest'),false);
  assert.deepEqual(errors,[]);
  await page.screenshot({path:resolve(out,'runtime-probe.png')});
  writeFileSync(resolve(out,'runtime-probe.json'),JSON.stringify({passed:true,health,prefs,settings,errors,ready:JSON.parse(readFileSync(resolve(out,'runtime-ready.json')))},null,2));
