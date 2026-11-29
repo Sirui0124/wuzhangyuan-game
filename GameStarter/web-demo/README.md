@@ -4,28 +4,18 @@
 
 从工作区根目录运行 `npm ci`、`npm run open`，或双击 `启动游戏.cmd`。固定入口为 http://127.0.0.1:8812/ ，本地服务状态页为 `/local/`。`npm start` 在前台运行同一服务；AI 代理监听 8787。安装与迁移见[根 README](../../README.md)。
 
-物品获取直达试玩（每次打开或刷新回到获取前，使用独立存档）：
-
-- [姜维赠头巾](http://127.0.0.1:8812/?playtest=item-headscarf)：从赠礼前最后一句对话开始，继续后获得。
-- [营地拾酒杯](http://127.0.0.1:8812/?playtest=item-cup)：点击“野草里似有一点亮光”。
-- [军帐拿蜡烛台](http://127.0.0.1:8812/?chapter=grain&playtest=item-candlestick)：点击“看看自己的军帐”，再拿起蜡烛台。
-
-入口回归：`node tools/migration/item-playtest-links-smoke.mjs`（需本地服务运行），验证获取、物品栏、刷新重试和主线存档隔离。
-
 ## 代码与关卡
 
 第五章荆州使用六份固定军报，每人最多三次追问，可暂留两名存疑者。玩家逐份判断属实或不属实，判断确定后不能回改；六份全部判断完成后自动复命，按判断正确数进入结局，不再选三人或随机抽签。自由追问由 AI 选择预设口供，未设定的问题或服务失败不扣次数；无 AI 时可填入引导问题再发送。正式入口为 `/?chapter=jingzhou`，`playtest=reports` 使用独立存档。旧版选人动作仅用于恢复历史存档。
 
-2026-10-27第二章更新：本批17段中14段已接入待审版，C02、C05C、C06因玩家台词口型落在NPC身上而暂留旧版；见[审核与替换记录](../../docs/video/CHAPTER-TWO-RECEIVED-UPDATE-20261027.md)。读信、查账和回帐确认仍保留，旧存档编号与分数规则不变。
 
-当前发行仅开放五丈原、夷陵，直达网址同样检查。旧存档已玩到后续章节时，保留该章并允许重玩前章；读取早期存档不会撤销本轮资格。主菜单“新游戏”会备份并重置章节进度，重新从第一章逐章解锁；“重玩本关”和舆图重玩保留本轮资格。规则及验证见[历史章节解锁](../../docs/design/CHAPTER-PROGRESSION-20261027.md)。专用开发试玩不能绕过入口，也不写正式解锁记录。
+当前发行开放五丈原、马谡街亭、夷陵，直达网址同样检查。旧存档已玩到后续章节时，保留该章并允许重玩前章；读取早期存档不会撤销本轮资格。主菜单“新游戏”会备份并重置章节进度，重新从第一章逐章解锁；“重玩本关”和舆图重玩保留本轮资格。规则及验证见[历史章节解锁](../../docs/design/CHAPTER-PROGRESSION-20261027.md)。专用开发试玩不能绕过入口，也不写正式解锁记录。
 
 - `src/game.ts`：当前入口的依赖装配、生命周期与用户动作。
 - `src/game/`：渲染、设置、模态、输入、拖放、界面状态。
 - `src/chapters/catalog.ts`：关卡目录。
 - `src/characters/`：只读人物志、小传与出场节点表；两章各自提供进度适配器。手机及线索操作界面已退役；`src/modules/evaluation.ts` 提供可替换、可取消的评估接口，部署开关在 `src/modules/config.ts`。节点清单与待审文案见[人物志说明](../../docs/design/CHARACTER-DOSSIER-20261025.md)。
-- `src/chapter-two.ts` / `src/chapters/chapter-two/`：第二章最新影片贯通试玩，入口为 `/?chapter=grain`，包含两轮表达与五类结局。无 AI 模式使用可见固定发言；原第一轮专项入口 `?chapter=grain&playtest=open1` 保留。分支与影片仍待用户试玩审核，接入记录见 [第二章影片接入](../../docs/video/CHAPTER-TWO-FILM-INTEGRATION-20261025.md)。
-- `src/chapter-three.ts` / `src/chapters/chapter-three/`：第三章街亭，入口为 `/?chapter=jieting`。独立正文、12条线索、最多五轮连续进言与8个结局；AI接通时自由交谈，关闭时使用预写选项。线索和结局条件见[街亭解锁说明](../../docs/design/CHAPTER-THREE-UNLOCKS-20261026.md)。
+- `src/chapter-three.ts` / `src/chapters/chapter-three/`：第二章马谡街亭，入口为 `/?chapter=jieting`。独立正文、12条线索、最多五轮连续进言与8个结局；AI接通时自由交谈，关闭时使用预写选项。线索和结局条件见[街亭解锁说明](../../docs/design/CHAPTER-THREE-UNLOCKS-20261026.md)。
 - `src/chapters/chapter-one/`：第一章推进、推理、表达、存档恢复、内容校验及专有视图。其他章节不能导入这里的状态与实现。
 - `src/session/contracts.ts`：共享存档身份。具体存档结构和恢复策略由章节维护。
 - `src/chapter-session.ts`、`thought-canvas-model.ts`、`thought-workspace.ts`：保留已有调用方的薄兼容导出。

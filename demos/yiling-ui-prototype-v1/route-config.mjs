@@ -86,6 +86,8 @@ export function routeGuidance(s,front){
   if(!holding('chief'))return ['找到的部众还有哪些人没撤出来？','其余失散的人有消息了吗？'];
   return r.planAccepted?['找着的族人里，有人受伤吗？','眼下撤出来还有什么困难？']:['找着的族人里，有人受伤吗？','别再独自追了，和找到的人相互照应，等接应一起撤，好吗？'];
  }
+ if(s.fieldStory&&front==='ma'&&!r.located)return ['你上次见过马良身边的随员吗？','你还认得他们走过的路吗？'];
+ if(s.fieldStory&&front==='camp'&&r.stages[0].status==='home'&&holding('rear'))return ['张南，分开时你最后看见了谁？','冯习还在照应哪些人？'];
  if(front==='camp')return holding('front')?(r.planAccepted?['张南，前队现在怎样？','冯将军，后头的伤兵能走吗？']:['张南，前队现在怎样？','后队另派人护送，掩护留在营口接替断后。两位能照此交接吗？']):['冯将军，后头的伤兵能走吗？','冯习，留守营口的人现在怎样？'];
  if(front==='ma')return !r.located?['最后在哪里见过马良？','路上遇见他们，你认得出来吗？']:!holding('messenger')?['马良，同行的人还有谁没撤出来？','留下的人眼下有什么困难？']:['马良，同行的人现在怎样？','撤军的消息送到后，眼下还有什么困难？'];
  if(front==='wang')return !r.located?['怎样辨认王甫的队伍？','你最后在哪儿见过他们的记号？']:['王甫，同行伤员现在怎样？','眼下撤出来还有什么困难？'];

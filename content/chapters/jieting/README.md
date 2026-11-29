@@ -1,4 +1,4 @@
-# 街亭第三章运行内容
+# 街亭第二章运行内容
 
 本章从飞书对白 revision 32、线索与规则 revision 13、设计 revision 110 转入游戏。`chapter-three.source.json` 保留逐段原文与在线 block 来源；`chapter-three.story.json` 是可运行节点；`chapter-three.unlocks.json` 记录线索、普通题、计分和实际调令的机器映射。它们不代替在线文档，也不是新建的文案策划表。
 

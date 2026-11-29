@@ -8,8 +8,8 @@ const {polishDialogue,checkDialoguePolishAudit,dialoguePolishPrompt,dialoguePoli
 const cases=await polishFixtures(build);
 const writerData=t=>JSON.parse(t.slice(t.lastIndexOf('本次资料：\n')+'本次资料：\n'.length));
 
-test('all nine entrances use distinct scene directions and actual selected clues',()=>{
- assert.equal(cases.length,9);assert.equal(new Set(cases.map(c=>c.input.direction)).size,9);
+test('all seven Jieting entrances use distinct scene directions and actual selected clues',()=>{
+ assert.equal(cases.length,7);assert.equal(new Set(cases.map(c=>c.input.direction)).size,7);
  for(const c of cases){assert.deepEqual(c.input.evidence.map(e=>e.id),c.session.state.selected);assert.ok(c.input.evidence.every(e=>c.session.clues.some(x=>x.id===e.id)));}
 });
 

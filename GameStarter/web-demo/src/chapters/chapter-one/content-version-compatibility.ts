@@ -31,6 +31,7 @@ export function legacyBranchMigrationTarget(savedVersion: string): string {
 export function isCompatibleContentVersion(savedVersion: unknown, currentVersion: string): boolean {
     const rulesVersion = migrationRuleVersion(currentVersion);
     return savedVersion === currentVersion
+        || (savedVersion === '176c5bd16492f50d53d9b8725dc43e820ad8f1f03d8c61d1e931becac82f854f' && currentVersion === '57147b8dbcd71dd64607bf4022d96364bdf479128f18e785c8cc13114c9806da')
         || (currentVersion === roleLabelMigration.to && savedVersion === roleLabelMigration.from)
         || (rulesVersion === jiangDutyMigration.to && [jiangDutyMigration.from, sixClueMigration.from].includes(savedVersion as string))
         || (savedVersion === sixClueMigration.from && rulesVersion === sixClueMigration.to)

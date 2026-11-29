@@ -27,10 +27,10 @@ test('release profile removes omitted chapter content and orphan imports without
   for(const n of ['weiyan','masu','camp','hill'])put(`media/${n}.png`,n);
   json('audio/manifest.json',{music:{}});
   const result=prepareReleaseWeb(build,target,()=>null);
-  for(const n of ['story/chapter-two.films.json','video/current/grain.mp4','media/masu.png','media/hill.png','GameStarter/web-demo/src/chapter-two.js','GameStarter/web-demo/src/grain-only.js','unused.png']){
+  for(const n of ['story/chapter-two.films.json','video/current/grain.mp4','GameStarter/web-demo/src/chapter-two.js','GameStarter/web-demo/src/grain-only.js','unused.png']){
    assert.equal(existsSync(resolve(target,n)),false,n);assert.equal(existsSync(resolve(build,n)),true,'Local original '+n);
   }
-  for(const n of ['story/chapter-one.branch.json','video/current/first.mp4','video/current/branch.mp4','video/subtitles/branch.vtt','media/weiyan.png','media/camp.png','ui/achievements/first.png'])assert.ok(existsSync(resolve(target,n)),n);
+  for(const n of ['story/chapter-one.branch.json','video/current/first.mp4','video/current/branch.mp4','video/subtitles/branch.vtt','media/weiyan.png','media/masu.png','media/hill.png','media/camp.png','ui/achievements/first.png'])assert.ok(existsSync(resolve(target,n)),n);
   assert.match(readFileSync(resolve(target,'GameStarter/web-demo/src/release-profile.js'),'utf8'),/wuzhang.*yiling/);
   assert.equal(JSON.parse(readFileSync(resolve(target,'story/chapter-access.json')))[1].nodes.length,0);
   assert.ok(result.report.removedBytes>0);

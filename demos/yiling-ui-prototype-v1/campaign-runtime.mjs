@@ -1,3 +1,4 @@
+import {localRequests,readRequests,requestStory,promisedTestimony,recoverRouteRequests} from './story-plans.mjs';
 import {selectCrisisEvents} from './crisis-event-ai.mjs';
 import {crisis} from './crisis-rules.mjs';
 import {modern,eight} from './route-config.mjs';
@@ -74,7 +75,7 @@ export function createCampaignRuntime({directory=fileURLToPath(new URL('../../ou
     if(current.requests[input.requestId]){if(current.requests[input.requestId]!==hash)fail('请求编号不能重复用于不同军令。',409);return publicSession(current);}
     if(input.expectedRevision!==current.revision)throw Object.assign(Error('军情已更新，请按最新兵力重新预览军令。'),{status:409,session:publicSession(current)});
     if(current.ended)fail('本次营救已结算，请新开一局。');
-    const s=structuredClone(current);
+    const s=structuredClone(current);recoverRouteRequests(s);
     if(kind==='orders')orders(s,input.orders);
     if(kind==='round'){if(input.trigger!=='endRound')fail('请明确结束本轮。');const prepared=prepareSettlement(s);const selections=prepared.eventDraft?await selectCrisisEvents(prepared.eventDraft,{model:eventModel,signal}):undefined;if(signal?.aborted)fail('本次请求已取消，战局未结算。',499);completeSettlement(s,prepared,selections);const narrative=await narrateReport(s,{model:reportModel,signal});s.lastReport.narrative=narrative;s.messages=s.messages.filter(m=>!(m.round===s.round&&m.kind==='report'));for(const p of narrative.paragraphs)message(s,'前线军报',p.text,'report',p.front==='camp-base'?null:p.front);}
     if(kind==='chat'){
@@ -85,20 +86,28 @@ export function createCampaignRuntime({directory=fileURLToPath(new URL('../../ou
      const text=input.text.trim(),phase=s.phase;
      // The AI authority adapter sees only the units actually at Fu's rear.
      // Failures here precede all writes. A lost network reply after commit must still use the original request ID.
-     let result,routeResult;
+     let result,routeResult,storyOnly=false;
      try{
       result=f==='fu'?await talk(s,text,{signal,model,refresh:derive}):null;
       if(signal?.aborted)fail('本次请求已取消，原文保留。',499);
       routeResult=f!=='fu'&&modern(s)?await talkRoute(s,f,text,{signal,model:routeModel,refresh:derive}):null;
       if(signal?.aborted)fail('本次请求已取消，原文保留。',499);
      }catch(error){
-      throw Object.assign(error,{status:error.status||422,notCommitted:true});
+      if(signal?.aborted||!s.fieldStory||!/未配置AI/.test(error.message)||!localRequests(f,text).some(k=>k!=='tell_in_person'))throw Object.assign(error,{status:error.status||422,notCommitted:true});
+      storyOnly=true;
      }
      const playerId=message(s,'我',text,'question',f);
      if(routeResult){s.fronts[f].planAccepted=routeResult.accepted;if(crisis(s))derive(s);const replyIds=routeResult.replies.map(r=>message(s,r.speaker,r.text,'dialogue',f));(s.routeTurns??=[]).push({front:f,playerId,player:text,replyIds,replies:routeResult.replies,classification:routeResult.classification,promptVersion:routeResult.promptVersion,model:routeResult.model});}
-     const reply=result?.reply||(!routeResult?preset(s,f,text):'');
-     const replyId=routeResult?null:message(s,FRONTS[f].name,reply,'dialogue',f);
+     const reply=result?.reply||(!routeResult&&!storyOnly?preset(s,f,text):'');
+     const replyId=!reply?null:message(s,FRONTS[f].name,reply,'dialogue',f);
      if(result){s.facts.withdrawalAccepted=result.accepted;derive(s);const turn={phase,playerId,player:text,replyId,reply,outcomeId:result.classified.outcomeId,classification:result.classified,promptVersion:result.promptVersion,model:result.model};s.turns.push(turn);if(phase!==s.phase)s.turns.push({...turn,phase:s.phase,transitionCarry:true});}
+     const errands=readRequests(s,f,text,result?.classified||routeResult?.classification);
+     if(s.fieldStory&&f==='fu'&&result&&promisedTestimony(text,result.reply,result.classified.outcomeId))errands.push('tell_in_person');
+     const updates=requestStory(s,f,errands,text);
+     if(s.fieldStory&&routeResult?.classification.outcome==='ARRANGE_RELAY'&&!s.fieldStory.notes.some(n=>n.key==='camp_agreement')){
+      s.fieldStory.notes.push({front:f,key:'camp_agreement',round:s.round+1,text:'前队动身以前，张南和冯习约好了由援队接手营口，另有人照应后队。'});
+     }
+     for(const update of updates)message(s,'前线回报',update,'report',f);
     }
     if(signal?.aborted)fail('本次请求已取消，战局未结算。',499);
     s.revision++;s.nextSendAt=0;s.requests[input.requestId]=hash;await persist(s);return publicSession(s);

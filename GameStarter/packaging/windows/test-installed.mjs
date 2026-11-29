@@ -18,6 +18,7 @@ const testRoot=resolve(option('validation-root') || resolve(allowedTestRoot,rele
 assert.ok(testRoot.startsWith(allowedTestRoot+sep),'Installed validation must be isolated outside the workspace');
 const unpackedProbe=process.argv.includes('--unpacked-probe');
 const currentAccess=process.argv.includes('--current-access');
+const privateTrial=process.argv.includes('--private-trial');
 const executable=resolve(process.argv[2] || resolve(testRoot,'app/Wuzhangyuan.exe'));
 const allowedExecutableRoot=unpackedProbe?resolve(testRoot,'unpacked'):resolve(testRoot,'app');
 assert.ok(executable.startsWith(allowedExecutableRoot+sep),'Validation executable must be inside this run’s isolated install directory or explicit unpacked probe root');
@@ -72,9 +73,9 @@ async function launch(index){
  assert.equal(runtime.packaged,true);assert.equal(resolve(runtime.userData),userData);assert.equal(resolve(runtime.execPath),executable);
  assert.ok(Number(runtime.node.split('.')[0])>=22);
  const health=await fetch(`http://127.0.0.1:${meta.apiPort}/health`).then(r=>r.json());
- assert.equal(health.configured,false,'A clean release must not inherit development credentials');
+ assert.equal(health.configured,privateTrial,'Fresh profile must use only the credentials explicitly bundled for this edition');
  const viaRenderer=await page.evaluate(async()=>{const r=await fetch('http://127.0.0.1:8787/health');return {ok:r.ok,data:await r.json()};});
- assert.equal(viaRenderer.ok,true);assert.equal(viaRenderer.data.configured,false);
+ assert.equal(viaRenderer.ok,true);assert.equal(viaRenderer.data.configured,privateTrial);
  const voiceStatus=await page.evaluate(async()=>(await fetch('http://127.0.0.1:8787/api/game/tts/settings')).status);
  assert.equal(voiceStatus,410,'Live voice settings are retired');
  assert.notEqual(meta.staticPort,8812);assert.notEqual(meta.apiPort,8787);
@@ -125,10 +126,18 @@ try{
  report.checks.push('Installed executable starts with PATH limited to Windows; packaged Node/Electron runtime and isolated userData are active.');
  report.checks.push('Occupied development ports are bypassed by private runtime ports; fixed renderer origins reach the clean packaged backend.');
  await capture(active,'01-installed-home.png');
+ if(privateTrial){
+  assert.equal(await page.locator('.ai-setup-intro').count(),0);
+  const seed=resolve(installRoot,'resources/private-trial.ini');
+  const playerSettings=resolve(userData,'settings/.env');
+  assert.ok(readFileSync(playerSettings).equals(readFileSync(seed)),'New profile must use exactly the private trial defaults');
+  report.checks.push('Private trial opens directly with a configured provider.');
+ }else{
  await page.locator('.ai-setup-intro').waitFor();
  await page.locator('.ai-setup-intro [data-action=close-modal]').click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wuzhang-ai-setup-seen-v1')),'1');
  report.checks.push('A clean installed profile shows the initial AI Token guidance and can skip it without a model request.');
+ }
  await page.locator('[data-action=settings]').click();
  assert.equal(await page.locator('#reduce-motion').count(),0);
  assert.equal(await page.locator('#api-settings').evaluate(node=>node.previousElementSibling?.querySelector('#game-ai-enabled')!==null),true);
@@ -136,12 +145,23 @@ try{
  if(!await apiDetails.evaluate(node=>node.open))await page.locator('#api-settings > summary').click();
  await page.locator('#api-model:not([disabled])').waitFor();
  assert.equal(await page.locator('#api-key').getAttribute('type'),'password');
+ if(privateTrial){
+  const configured=await page.evaluate(()=>({
+   enabled:document.querySelector('#game-ai-enabled').checked,
+   model:document.querySelector('#api-model').value,
+   official:document.querySelector('#api-base').value==='https://api.deepseek.com',
+   hasKey:document.querySelector('#api-key').value.length>0,
+  }));
+  assert.deepEqual(configured,{enabled:true,model:'deepseek-flash',official:true,hasKey:true});
+ }
  await capture(active,'01b-installed-settings.png');
  await page.locator('.modal-close').click();
  report.checks.push('Installed settings place the expandable API configuration immediately below Enable AI, keep the key masked, and remove the manual reduced-motion option.');
  await page.locator('[data-action=new]').click();await page.locator('[data-action=new-confirmed]').click();await page.locator('video').waitFor();
  await page.waitForFunction(()=>{const v=document.querySelector('video');return v&&v.readyState>=2&&v.videoWidth>0;},null,{timeout:60000});
  await page.locator('video').evaluate(v=>{v.muted=true;return v.play();});
+ assert.equal(await page.locator('video').evaluate(v=>v.playbackRate),1.25);
+ assert.equal(await page.locator('[data-cinema-rate="1.3"]').count(),0);
  const begin=await page.locator('video').evaluate(v=>v.currentTime);await pause(1200);
  assert.ok(await page.locator('video').evaluate((v,t)=>v.currentTime>t+.3,begin),'Bundled MP4 decodes and plays');
  const videoURL=await page.locator('video').getAttribute('src');
@@ -152,57 +172,39 @@ try{
  const savedState=JSON.parse(saved);assert.ok(savedState.contentVersion&&savedState.story);
  await page.evaluate(label=>localStorage.setItem('windows-install-validation-marker',label),releaseLabel);
  report.checks.push('New game writes a real chapter save and its bundled video has a decoded frame and advancing playback.');
- // Verify the real chapter gate before supplying prerequisites in isolated test history.
- await page.goto('http://127.0.0.1:8812/?chapter=grain');
- await page.waitForFunction(()=>new URL(location.href).searchParams.get('locked')==='grain');
- assert.equal(await page.evaluate(()=>localStorage.getItem('grain-chapter-two-films-v1')),null);
- report.checks.push('A fresh profile cannot enter the locked second chapter; later chapter probes use explicit isolated prerequisite history without changing plot saves.');
- if(currentAccess){
-  for(const chapter of ['grain','jieting','jingzhou','luofengpo']){
-   await page.goto(`http://127.0.0.1:8812/?chapter=${chapter}`);
-   await page.waitForFunction(id=>new URL(location.href).searchParams.get('locked')===id,chapter);
-  }
-  report.checks.push('Current release keeps chapters two, three, five and seven closed; authored originals remain in the local workspace.');
+ for(const chapter of ['grain','chapter-three','jingzhou','luofengpo']){
+  await page.goto('http://127.0.0.1:8812/?chapter='+chapter);
+  await page.waitForFunction(id=>new URL(location.href).searchParams.get('locked')===id,chapter);
  }
- if(!currentAccess){
- await completePrerequisite(page,'wuzhang');
- await page.goto('http://127.0.0.1:8812/?chapter=grain');
- await page.waitForFunction(()=>!!localStorage.getItem('grain-chapter-two-films-v1'));
- await page.waitForFunction(()=>document.querySelector('video,.game-scene,.workspace-screen'));
- await capture(active,'03-installed-chapter-two.png');
- const mediaHandoffPath=resolve(releaseOutput,'media-handoff.json');
- const handoffPath=existsSync(mediaHandoffPath)?mediaHandoffPath:resolve(releaseOutput,'chapter-two-handoff.json');
- if(existsSync(handoffPath)){
-  const handoff=JSON.parse(readFileSync(handoffPath,'utf8'));
-  report.updatedMediaProbes=[];
-  for(const clip of handoff.probeResources??[handoff.playbackResources[0]]){
-  assert.ok(clip?.src&&clip?.subtitles,'Video handoff must identify the adopted video and subtitles');
-  const probe=await page.evaluate(async clip=>{
-   const video=document.createElement('video');video.muted=true;video.playsInline=true;
-   video.style.cssText='position:fixed;width:2px;height:2px;left:0;top:0';document.body.append(video);
-   try{
-    await new Promise((ok,reject)=>{const timer=setTimeout(()=>reject(new Error('Updated clip decode timed out')),20000);video.onloadeddata=()=>{clearTimeout(timer);ok();};video.onerror=()=>{clearTimeout(timer);reject(new Error('Updated clip decode failed'));};video.src=clip.src;video.load();});
-    if(clip.probeTime>0)await new Promise((ok,reject)=>{const timer=setTimeout(()=>reject(new Error('Updated voice seek timed out')),15000);video.addEventListener('seeked',()=>{clearTimeout(timer);ok();},{once:true});video.currentTime=clip.probeTime;});
-    await video.play();const start=video.currentTime;await new Promise(ok=>setTimeout(ok,800));
-    const subtitle=await fetch(clip.subtitles);const vtt=await subtitle.text();
-    return{id:clip.id,src:clip.src,subtitles:clip.subtitles,width:video.videoWidth,height:video.videoHeight,advanced:video.currentTime>start+.3,subtitleLoaded:subtitle.ok&&vtt.trimStart().startsWith('WEBVTT'),audioDecodedBytes:video.webkitAudioDecodedByteCount??null,probeTime:clip.probeTime??0};
-   }finally{video.pause();video.removeAttribute('src');video.load();video.remove();}
-  },clip);
-  report.updatedMediaProbes.push(probe);
-  assert.ok(probe.width>0&&probe.advanced&&probe.subtitleLoaded);
-  if(clip.probeTime!==undefined)assert.ok(probe.audioDecodedBytes>0,'Updated player-voice sample must decode audio from the installed MP4');
-  }
-  report.updatedChapterTwoMediaProbe=report.updatedMediaProbes.find(probe=>probe.id.startsWith('CH2-'))??report.updatedMediaProbes[0];
-  report.checks.push(`${report.updatedMediaProbes.length} adopted media samples decode and advance from installed resources, with matching VTT subtitles; voice handoffs also verify audio decoding.`);
- }
- await completePrerequisite(page,'grain');
  await page.goto('http://127.0.0.1:8812/?chapter=jieting');
  await page.waitForFunction(()=>!!localStorage.getItem('jieting-chapter-three-v1'));
  await page.waitForFunction(()=>document.querySelector('video,.game-scene,.workspace-screen'));
- await capture(active,'04-installed-chapter-three.png');
- }
+ await capture(active,'03-installed-jieting.png');
  {
   await completePrerequisite(page,'jieting');
+  await page.goto('http://127.0.0.1:8812/?chapter=yiling&intro=1');
+  const chapterConfig=await page.evaluate(async()=>await (await fetch('/cinematics.json')).json());
+  async function checkPlayingFilm(locator,clip){
+   await locator.waitFor();
+   assert.equal(await locator.getAttribute('src'),clip.src);
+   await locator.evaluate(video=>{ video.muted=true; return video.play(); });
+   await locator.evaluate(video=>new Promise((ok,reject)=>{
+    const timeout=setTimeout(()=>reject(new Error('Film did not display a decoded frame')),20000);
+    video.requestVideoFrameCallback(()=>{clearTimeout(timeout);ok();});
+   }));
+   const result=await locator.evaluate(video=>({src:video.getAttribute('src'),rate:video.playbackRate,duration:video.duration,width:video.videoWidth}));
+   assert.equal(result.rate,1.25);
+   assert.ok(result.width>0 && result.duration>0);
+   return result;
+  }
+  const openingFilm=await checkPlayingFilm(page.locator('video'),chapterConfig.yilingOpening[0]);
+  await page.locator('[data-cinema-action=skip]').click();
+  const front=page.frameLocator('iframe');
+  await front.locator('#places [data-front=sha]').click();
+  const shaFilm=await checkPlayingFilm(front.locator('#story-film video'),chapterConfig.yilingFrontStories[0]);
+  await front.locator('#story-skip').click();
+  await front.locator('#close-story').click();
+  report.chapterFourFilms=[openingFilm,shaFilm];
   const verified=await verifyChapterFour(page,'http://127.0.0.1:8812',`http://127.0.0.1:${active.meta.staticPort}`);
   assert.ok(existsSync(resolve(userData,'yiling-command/saves',verified.id+'.json')));
   report.rescue={id:verified.id,revision:verified.revision};
@@ -223,9 +225,9 @@ try{
  if(currentAccess){
   const origin='http://127.0.0.1:8812';
   const direct=`http://127.0.0.1:${active.meta.staticPort}`;
-  const profile=await(await fetch(direct+'/release-profile.json')).json();assert.deepEqual(profile.chapters,['wuzhang','yiling']);
-  for(const path of ['/story/chapter-two.json','/story/chapter-three.json','/GameStarter/web-demo/src/chapter-two.js','/GameStarter/web-demo/src/chapter-three.js'])assert.equal((await fetch(direct+path)).status,404,path);
-  report.checks.push('Only chapters one/four are packaged; omitted chapter files return 404; chapter-four map contact, shared official/legacy-link session, first-round report and retired API 404 pass.');
+  const profile=await(await fetch(direct+'/release-profile.json')).json();assert.deepEqual(profile.chapters,['wuzhang','jieting','yiling']);
+  for(const path of ['/story/chapter-two.json','/story/chapter-three.json','/GameStarter/web-demo/src/chapter-two.js','/story/chapter-two.films.json'])assert.equal((await fetch(direct+path)).status,404,path);
+  report.checks.push('Chapters one, two (Jieting) and four are packaged; omitted chapter files return 404; chapter-four map contact, shared official/legacy-link session, first-round report and retired API 404 pass.');
  }
  // Release URLs must not request excluded playtest JSON.
  await page.goto('http://127.0.0.1:8812/?playtest=weiyan-second');await page.locator('.game-menu').waitFor();
@@ -234,7 +236,7 @@ try{
  const expected=await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),recordKeys);
  assert.equal(expected[key],saved);
  writeFileSync(resolve(output,'save-records-before-restart.json'),JSON.stringify(expected,null,2));
- report.checks.push(currentAccess?'Open chapters one and four start from packaged resources; other chapters preserve current closed gates; release entry removes playtest parameters.':`All ${saveKeys.length} chapters start from packaged resources with test prerequisites; release entry removes excluded playtest parameters.`);
+ report.checks.push(currentAccess?'Open chapters one, two and four start from packaged resources; other chapters preserve current closed gates; release entry removes playtest parameters.':`All ${saveKeys.length} chapters start from packaged resources with test prerequisites; release entry removes excluded playtest parameters.`);
  await closeAndCheck(active);active=null;
  active=await launch(2);page=active.page;
  const restored=await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),recordKeys);
@@ -248,6 +250,57 @@ try{
  assert.equal(resumed.contentVersion,savedState.contentVersion);assert.equal(resumed.story.current,savedState.story.current);assert.equal(resumed.section,savedState.section);
  await capture(active,'05-installed-restored.png');
  report.checks.push('A second installed-app process restores all saved records and Continue resumes the real first-chapter progress.');
+ if(currentAccess){
+  const origin='http://127.0.0.1:8812';
+  const rescueKey='yiling-command-chapter-v1';
+  const firstSave=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+  await page.locator('[data-cinema-action=skip]').click();
+  await page.locator('.branch-scene').waitFor();
+  for(let n=0;n<10;n++){
+   const state=await firstSave();
+   if(state.branch.line>0 || JSON.parse(state.branch.graph).current.nodeId!=='C01-OPEN')break;
+   const notice=page.locator('[data-branch=notice]');
+   await (await notice.isVisible()?notice:page.locator('.dialogue-advance')).click();
+  }
+  const before=await firstSave();
+  assert.ok(before.branch.line>0 || JSON.parse(before.branch.graph).current.nodeId!=='C01-OPEN');
+  await page.goto(origin);
+  await page.locator('[data-action=new]').click();
+  await page.locator('[data-action=new-confirmed]').click();
+  await page.locator('[data-cinema-action=skip]').click();
+  await page.locator('.chapter-map').waitFor();
+  const backup=await page.evaluate(()=>JSON.parse(localStorage.getItem('wuzhang-chapter-history-v1:before-new')));
+  assert.equal(JSON.parse(backup[rescueKey]).id,report.rescue.id);
+  assert.ok(backup['wzy-yiling-opening-v1']);
+  assert.equal(JSON.parse(backup[key]).story.run,before.story.run);
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),rescueKey),null);
+  await page.locator('[data-map-node=wuzhang] button').click();
+  await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+  assert.match(await page.locator('video').getAttribute('src'),/SC03/);
+  const after=await firstSave();
+  assert.notEqual(after.story.run,before.story.run);
+  assert.equal(JSON.parse(after.branch.graph).current.nodeId,'C01-OPEN');
+  assert.equal(after.branch.line,0);
+  assert.deepEqual(JSON.parse(after.branch.graph).current.audit,[]);
+  await page.goto(origin+'/?view=chapters');
+  await page.locator('[data-map-node=yiling] a').click();
+  await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+  assert.match(await page.locator('video').getAttribute('src'),/yiling-opening-v2\.17/);
+  await page.locator('[data-cinema-action=skip]').click();
+  const frame=page.frameLocator('iframe');
+  await frame.locator('#places [data-front=fu]').waitFor();
+  assert.equal(await frame.locator('.front-alert').count(),3);
+  assert.equal(await frame.locator('#contacts button').count(),0);
+  const newId=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).id,rescueKey);
+  assert.notEqual(newId,report.rescue.id);
+  const fresh=await page.evaluate(async scenarioId=>(await (await fetch('/api/yiling-command/session',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenarioId})
+  })).json()).session,newId);
+  assert.equal(fresh.round,0);assert.equal(fresh.revision,0);assert.equal(fresh.reserve,2000);
+  await page.reload();await page.frameLocator('iframe').locator('#places [data-front=fu]').waitFor();
+  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).id,rescueKey),newId);
+  report.checks.push('Restart from the main menu after advancing both chapters replays both openings, clears chapter-one dialogue progress, and creates a fresh eight-route session with 2000 troops, no orders and no prior contacts. Refresh resumes the new session.');
+ }
  await closeAndCheck(active);active=null;
  report.checks.push('Both app exits close their private backend and static listener.');
  const installFiles=[];function walk(dir){for(const item of readdirSync(dir,{withFileTypes:true})){const p=resolve(dir,item.name);item.isDirectory()?walk(p):installFiles.push(p);}}walk(dirname(executable));
@@ -256,7 +309,7 @@ try{
  assert.ok(!archiveFiles.some(p=>/(?:^|[\\/])\.env(?:$|\.)|[\\/]node_modules[\\/]|[\\/](?:outputs|playtest|\.cache)[\\/]/i.test(p)),'Main process archive contains only release launcher files');
  assert.ok(!installFiles.some(p=>/(?:^|[\\/])\.env(?:$|\.(?!example$))|\.profiles\.json$|\.(?:jks|keystore|pfx|pem|key)$/i.test(p)), 'No credentials or signing keys in installed files');
  assert.ok(!installFiles.some(p=>/[\\/]node_modules[\\/](?:typescript|playwright)/.test(p)),'No development TypeScript/Playwright payload');
- report.checks.push('Installed file names contain no environment/profile credentials, signing keys, TypeScript or Playwright dependency payload.');
+ report.checks.push('Installed files exclude development profiles, signing keys and development dependencies.');
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.missing,[]);assert.deepEqual(report.billableRequests,[]);
  report.video=videoURL;report.passed=true;
 }catch(error){report.failure=String(error.stack??error);if(active)await capture(active,'failure.png').catch(()=>{});throw error;}

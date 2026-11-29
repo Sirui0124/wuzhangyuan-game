@@ -1,7 +1,7 @@
 import { YILING_CAMPAIGN_KEY } from '../campaign/yiling-result';
 /** Historical chapter access is separate from plot saves and never grants plot facts. */
 export const CHAPTER_HISTORY_KEY = 'wuzhang-chapter-history-v1';
-export const chapterOrder = ['wuzhang', 'grain', 'jieting', 'yiling', 'jingzhou', 'luofengpo'] as const;
+export const chapterOrder = ['wuzhang', 'jieting', 'yiling', 'jingzhou', 'luofengpo'] as const;
 export type ChapterId = typeof chapterOrder[number];
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 export type ChapterAccessSpec = {
@@ -73,11 +73,15 @@ export function chapterAccess(store: Store, sources = specs): Record<ChapterId, 
     const furthestEntered = Math.max(0, ...[...entered].filter(mainline).map(id => chapterOrder.indexOf(id)));
     const furthestUnlocked = Math.max(furthestEntered, ...[...completed].filter(mainline).map(id => Math.min(chapterOrder.length - 1, chapterOrder.indexOf(id) + 1)));
     remember(store, { ...saved, entered: chapterOrder.filter(id => entered.has(id)), completed: chapterOrder.filter(id => completed.has(id)) });
-    return Object.fromEntries(chapterOrder.map((id, index) => [id, { unlocked: id === 'wuzhang' || id === 'yiling', completed: completed.has(id), replayable: completed.has(id) || index < furthestEntered, earlyAccess: id === 'yiling' && index > furthestUnlocked }])) as Record<ChapterId, ChapterAccess>;
+    return Object.fromEntries(chapterOrder.map((id, index) => [id, { unlocked: id === 'wuzhang' || id === 'jieting' || id === 'yiling', completed: completed.has(id), replayable: completed.has(id) || index < furthestEntered, earlyAccess: id === 'yiling' && index > furthestUnlocked }])) as Record<ChapterId, ChapterAccess>;
 }
 /** A new campaign keeps archives but must never migrate their old access again. */
 export function startNewChapterProgress(store: Store & Pick<Storage, 'removeItem'> = localStorage, sources = specs) {
-    const keys = [CHAPTER_HISTORY_KEY, 'wzy:chapter-results:v1', YILING_CAMPAIGN_KEY, ...sources.flatMap(spec => [spec.saveKey, ...(spec.completedKey ? [spec.completedKey] : [])])];
+    const keys = [
+        CHAPTER_HISTORY_KEY, 'wzy:chapter-results:v1', 'wuzhang-session-films-v1',
+        'wzy-yiling-opening-v1', YILING_CAMPAIGN_KEY, YILING_CAMPAIGN_KEY + '-ui',
+        ...sources.flatMap(spec => [spec.saveKey, ...(spec.completedKey ? [spec.completedKey] : [])]),
+    ];
     const previous = Object.fromEntries(keys.map(key => [key, store.getItem(key)]));
     const backup = JSON.stringify(previous);
     store.setItem(`${CHAPTER_HISTORY_KEY}:before-new`, backup);
@@ -102,8 +106,7 @@ export async function initializeChapterAccess(): Promise<void> {
     specs = value; chapterAccess(localStorage);
 }
 export function chapterAccessMessage(id: ChapterId) {
-    const previous = specs[chapterOrder.indexOf(id) - 1];
-    return id === 'wuzhang' || id === 'yiling' ? '' : '暂未开放';
+    return id === 'wuzhang' || id === 'jieting' || id === 'yiling' ? '' : '暂未开放';
 }
 export function requestedChapter(value: string | null): ChapterId {
     if (value === 'masu') return 'jieting';

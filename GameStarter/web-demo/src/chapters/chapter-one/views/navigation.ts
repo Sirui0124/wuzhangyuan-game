@@ -1,5 +1,5 @@
 import { mapRouteHTML, mapNodeStyle } from '../../../game/map-route';
-import { chapterOne, grainPreview, jietingChapter, yilingChapter, jingzhouChapter, pangtongChapter } from '../../catalog';
+import { chapterOne, thirdChapterSlot, jietingChapter, yilingChapter, jingzhouChapter, pangtongChapter } from '../../catalog';
 import type { ChapterSession, GameSessionState } from '../../../chapter-session';
 import type { GameUIState } from '../../../game/ui-state';
 import { esc, btn, type Media } from '../../../game/view-common';
@@ -14,7 +14,7 @@ import { RESULT_KEY } from '../../../campaign/results';
 import { commandId, commandSource } from '../../../campaign/yiling-result';
 
 export function createNavigationViews(game: ChapterSession, media: Media, movies: Record<string, Clip[]>,
-    stored: (key?: string) => string | null, hasCompleted: () => boolean, archive: () => { catalog: EndingCatalog; collection: EndingCollection; warning: string }, grainCompleted: () => boolean = () => false) {
+    stored: (key?: string) => string | null, hasCompleted: () => boolean, archive: () => { catalog: EndingCatalog; collection: EndingCollection; warning: string }) {
     function menu() {
         return `<main class="game-menu"><div class="menu-art"></div><header><span>三国 · 互动叙事</span><span>建兴十二年 · 秋</span></header><section><img class="game-logo" src="/main-menu-title-v02.png" alt="逆转五丈原"><nav aria-label="主菜单">${stored() ? btn('continue', '继续这一夜', 'menu-continue') : ''}${btn('new', '新游戏')}${btn('chapters', '回溯舆图')}${btn('save', '存档留痕')}${btn('settings', '设置')}</nav></section><footer><a href="/film-history.html">影像回看</a></footer></main>`;
     }
@@ -27,12 +27,11 @@ export function createNavigationViews(game: ChapterSession, media: Media, movies
     function mapHTML() {
         const access = chapterAccess(localStorage);
         const completed = access.wuzhang.completed;
-        const grainDone = access.grain.completed;
         const jietingDone = access.jieting.completed;
         const yilingDone = access.yiling.completed;
         const { catalog, collection, warning } = archive();
         const unlocked = catalog.endings.filter(ending => collection.unlocked[ending.id]);
-        const laterChapter = (chapter: typeof grainPreview | typeof jietingChapter | typeof yilingChapter | typeof jingzhouChapter | typeof pangtongChapter, number: string, done: boolean) => {
+        const laterChapter = (chapter: typeof jietingChapter | typeof yilingChapter | typeof jingzhouChapter | typeof pangtongChapter, number: string, done: boolean) => {
             if (!hasPackagedChapter(chapter.id)) return '';
             const progress = access[chapter.id];
             const locked = !progress.unlocked;
@@ -60,8 +59,8 @@ export function createNavigationViews(game: ChapterSession, media: Media, movies
               <div class="map-art"></div>
               ${mapRouteHTML()}${mapRouteHTML(true)}
               <section class="map-chapter first" data-map-node="wuzhang" style="${mapNodeStyle(chapterOne)}"><small>${completed || access.wuzhang.completed ? '第一章 · 已通关' : access.wuzhang.replayable ? '第一章 · 已解锁' : '第一章'}</small><h2>${esc(chapterOne.mapTitle)}</h2>${btn(completed || access.wuzhang.replayable ? 'replay-first' : stored() ? 'continue' : 'start-first', mapActionContent(completed || access.wuzhang.replayable), 'map-chapter-action')}</section>
-              ${laterChapter(grainPreview, '二', grainDone || access.grain.completed)}
-              ${laterChapter(jietingChapter, '三', jietingDone || access.jieting.completed)}
+              ${laterChapter(jietingChapter, '二', jietingDone)}
+              <section class="map-chapter locked" data-map-node="chapter-three" aria-label="第三章，未开放" style="${mapNodeStyle(thirdChapterSlot)}"><small>第三章</small></section>
               ${laterChapter(yilingChapter, '四', yilingDone || access.yiling.completed)}
               ${laterChapter(jingzhouChapter, '五', access.jingzhou.completed)}
               ${laterChapter(pangtongChapter, '七', access.luofengpo.completed)}

@@ -26,10 +26,10 @@ try {
  assert.equal(await page.evaluate(()=>window.__bgmSources.filter(r=>r.active&&r.source.loop).length),0);checks.push('PV播放时无运行中的背景音乐循环');
  await page.locator('video').evaluate(async v=>{v.currentTime=v.duration-.2;await v.play()});await page.locator('.chapter-map').waitFor();checks.push('PV实际ended事件进入地图');
  await page.screenshot({path:resolve(out,'map.png')});
- for(const id of ['grain','jieting','jingzhou','luofengpo']) assert.equal(await page.locator(`[data-map-node="${id}"] a,[data-map-node="${id}"] button`).count(),0);
+ for(const id of ['grain','chapter-three','jingzhou','luofengpo']) assert.equal(await page.locator(`[data-map-node="${id}"] a,[data-map-node="${id}"] button`).count(),0);
  await page.locator('[data-map-node="wuzhang"] button').click();await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);assert.match(await page.locator('video').getAttribute('src'),/SC03/);checks.push('地图第一章进入原剧情开场，不重复PV');
  await page.goto(url+'/?view=chapters');await page.locator('[data-map-node="yiling"] a').click();await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);assert.match(await page.locator('video').getAttribute('src'),/yiling-opening/);checks.push('地图第四章进入夷陵影片');
- for(const q of ['chapter=grain','chapter=jieting','chapter=jingzhou','chapter=luofengpo','chapter=jingzhou&playtest=reports','chapter=luofengpo&playtest=pangtong']) {await page.goto(url+'/?'+q);await page.locator('.chapter-map').waitFor();assert.match(page.url(),/locked=/);}
+ for(const q of ['chapter=grain','chapter=chapter-three','chapter=jingzhou','chapter=luofengpo','chapter=jingzhou&playtest=reports','chapter=luofengpo&playtest=pangtong']) {await page.goto(url+'/?'+q);await page.locator('.chapter-map').waitFor();assert.match(page.url(),/locked=/);}
  checks.push('未开放章节及两个旧试玩直达链接均返回地图');
  await start();await page.locator('[data-cinema-action="skip"]').click();await page.locator('.chapter-map').waitFor();checks.push('跳过PV同样进入地图');
  assert.deepEqual(errors,[]);writeFileSync(resolve(out,'result.json'),JSON.stringify({checks,errors},null,2));console.log(JSON.stringify({checks,errors}));

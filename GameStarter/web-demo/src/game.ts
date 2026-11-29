@@ -3,7 +3,6 @@ import { hasPackagedChapter } from './release-profile';
 import { extraAchievementCatalog, pangtongAchievementCatalog } from './achievements/catalog';
 import { recordAchievements, mergeAchievements, recoverLegacyAchievements } from './achievements/storage';
 import { chapterOneAchievementIds } from './chapters/chapter-one/achievements';
-import { grainHasCompleted, GRAIN_SAVE_KEY, GRAIN_COMPLETED_KEY, type GrainNavigationStory } from './chapters/chapter-two/navigation';
 import { recordChapterHistory, startNewChapterProgress } from './chapters/progression';
 import { createPauseMenu } from './game/pause-menu';
 import { speechHistoryRound } from './chapters/chapter-one/session-state';
@@ -50,8 +49,8 @@ const GAME_SAVE_KEY = MAIN_SAVE_KEY + playtestKey;
 const GAME_ENDINGS_KEY = MAIN_ENDINGS_KEY + playtestKey;
 const root = document.querySelector<HTMLDivElement>('#game-root')!;
 const read = async <T>(url: string): Promise<T> => { const response = await fetch(url); if (!response.ok) throw new Error(`Missing ${url}`); return response.json(); };
-const [script, flow, manifest, media, movies, grainStory, jietingAchievements, pangtongAchievements] = await Promise.all([
-    read<ChapterReview>(chapterOne.story.script), read<ChapterFlow>(chapterOne.story.flow), read<{ contentVersion: string }>(chapterOne.story.manifest), read<Media>('/media/manifest.json'), read<Record<string, Clip[]>>('/cinematics.json'), hasPackagedChapter('grain') ? read<GrainNavigationStory>('/story/chapter-two.films.json').catch(() => ({ version: '', nodes: [] })) : { version: '', nodes: [] }, hasPackagedChapter('jieting') ? read<Parameters<typeof extraAchievementCatalog>[0]>('/story/chapter-three.story.json') : { endings: [] }, hasPackagedChapter('luofengpo') ? read<Parameters<typeof pangtongAchievementCatalog>[0]>('/story/chapter-seven.story.json') : { endings: [] },
+const [script, flow, manifest, media, movies, jietingAchievements, pangtongAchievements] = await Promise.all([
+    read<ChapterReview>(chapterOne.story.script), read<ChapterFlow>(chapterOne.story.flow), read<{ contentVersion: string }>(chapterOne.story.manifest), read<Media>('/media/manifest.json'), read<Record<string, Clip[]>>('/cinematics.json'), hasPackagedChapter('jieting') ? read<Parameters<typeof extraAchievementCatalog>[0]>('/story/chapter-three.story.json') : { endings: [] }, hasPackagedChapter('luofengpo') ? read<Parameters<typeof pangtongAchievementCatalog>[0]>('/story/chapter-seven.story.json') : { endings: [] },
 ]);
 const api = new GameApi();
 const branchStory=await read<BranchStory>('/story/chapter-one.branch.json');
@@ -63,7 +62,7 @@ const game = new ChapterSession(script, flow, manifest.contentVersion,
     evaluation.evaluate, writing.evaluate, mode, branchStory);
 // A changed film list invalidates stale playback offsets without resetting narrative saves.
 const audio = new GameAudio(), cinema = new CinematicPlayer(`${manifest.contentVersion}:${JSON.stringify(movies)}`, playtestKey ? `wuzhang-playtest-films${playtestKey}` : 'wuzhang-session-films-v1', true, true, !playtestKey);
-const catalog: EndingCatalog = { schemaVersion: 1, chapterId: chapterOne.id, endings: [...[...flow.endings, tentEnding].map(e => ({ ...e, chapter: 'wuzhang', category: 'ending' as const })), ...extraAchievementCatalog(jietingAchievements), ...pangtongAchievementCatalog(pangtongAchievements)].sort((a, b) => ['wuzhang','grain','jieting','luofengpo'].indexOf(a.chapter ?? 'wuzhang') - ['wuzhang','grain','jieting','luofengpo'].indexOf(b.chapter ?? 'wuzhang') || Number(a.category !== 'milestone') - Number(b.category !== 'milestone')) };
+const catalog: EndingCatalog = { schemaVersion: 1, chapterId: chapterOne.id, endings: [...[...flow.endings, tentEnding].map(e => ({ ...e, chapter: 'wuzhang', category: 'ending' as const })), ...extraAchievementCatalog(jietingAchievements), ...pangtongAchievementCatalog(pangtongAchievements)].sort((a, b) => ['wuzhang','jieting','luofengpo'].indexOf(a.chapter ?? 'wuzhang') - ['wuzhang','jieting','luofengpo'].indexOf(b.chapter ?? 'wuzhang') || Number(a.category !== 'milestone') - Number(b.category !== 'milestone')) };
 let collection = freshCollection(), collectionWarning = '';
 catalog.endings = catalog.endings.filter(ending => hasPackagedChapter(ending.chapter ?? 'wuzhang'));
 catalog.endings.push(...[
@@ -78,7 +77,7 @@ const people = createCharacterModule({ root, portraits: media.characters, enable
 try { collection = parseCollection(localStorage.getItem(GAME_ENDINGS_KEY), catalog); }
 catch { collectionWarning = '部分结局记录暂时无法读取，原记录仍保留。'; }
 const stored = (key = GAME_SAVE_KEY) => { try { return localStorage.getItem(key); } catch { return null; } };
-if (!playtestKey) recoverLegacyAchievements(grainStory);
+if (!playtestKey) recoverLegacyAchievements();
 function archiveCollection() {
     try { return mergeAchievements(collection); }
     catch { collectionWarning = '部分成就记录暂不可读，原记录仍保留。'; return collection; }
@@ -92,7 +91,7 @@ function presentReadyReply() {
 }
 const sceneViews = createSceneViews(game, flow, media, ui);
 const workspaceViews = createStoryViews(game, media, ui, sceneViews.hud);
-const navigationViews = createNavigationViews(game, media, movies, stored, () => !!collection.unlocked.safe, () => ({ catalog, collection: archiveCollection(), warning: collectionWarning }), () => grainHasCompleted(grainStory, stored(GRAIN_SAVE_KEY), stored(GRAIN_COMPLETED_KEY)));
+const navigationViews = createNavigationViews(game, media, movies, stored, () => !!collection.unlocked.safe, () => ({ catalog, collection: archiveCollection(), warning: collectionWarning }));
 const settings = createSettingsController(root, api, audio, ui, () => render(), { get: () => mode, set: setRuntimeMode, connected: value => applyRuntimeMode(setRuntimeConnection(value)) });
 const { openSettings, saveApiSettings } = settings;
 const modals = createGameModals(game, flow, media, ui, stored, slotKey, settings.settingsHTML, GAME_SAVE_KEY);
@@ -186,7 +185,7 @@ function newGame(resetChapters = false) {
         try { startNewChapterProgress(); }
         catch { ui.storageWarning = '暂时无法备份并重置章节进度，请稍后重试。'; ui.overlay = 'save'; render(); return; }
     }
-    pauseMenu.dismiss(); cinema.resetPlayback();
+    pauseMenu.dismiss(); cinema.restartFilms();
     ui.previewFilm = resetChapters ? 'prologue' : '';
 
 
@@ -266,8 +265,6 @@ root.addEventListener('click', event => {
     if (action === 'retry-weiyan') { ui.currentLineId = ''; if (game.retryWeiyanRound()) {   persist(); } }
     if (action === 'map' && game.toMap()) { ui.overlay = 'onward'; render(); }
     if (action === 'chapters') { ui.overlay = ''; ui.home = true; ui.menuMap = true; render(); }
-    if (action === 'chapter-preview') { ui.previewFilm = 'grain'; ui.home = false; ui.filmKey = ''; render(); }
-    if (action === 'chapter-scene-preview' && (movies.chapterScenes ?? []).some(clip => clip.id === target.dataset.previewClip)) { ui.previewFilm = target.dataset.previewClip!; ui.home = false; ui.filmKey = ''; render(); }
     if (action === 'achievements') openEndingAlbum(catalog, archiveCollection(), { warning: collectionWarning });
     if (action === 'achievement' && target.dataset.achievementId && archiveCollection().unlocked[target.dataset.achievementId]) openEndingAlbum(catalog, archiveCollection(), { warning: collectionWarning, initialId: target.dataset.achievementId, unlockedOnly: true });
     if (action === 'album') { ui.overlay = ''; ui.home = true; ui.menuMap = true; render(); }
@@ -288,7 +285,7 @@ if (canvasPlaytest || weiyanPlaytest) {
 }
 render();
 
-if (!requestedPlaytest && !ui.menuMap && needsInitialAiSetup()) openSettings(true, true);
+if (!requestedPlaytest && !ui.menuMap && mode === 'offline' && needsInitialAiSetup()) openSettings(true, true);
 if (new URLSearchParams(location.search).get('setup') === 'ai') openSettings(true);
 
 if (new URLSearchParams(location.search).get('album') === 'luofengpo') openEndingAlbum(catalog, archiveCollection(), {warning: collectionWarning, initialChapter: 'luofengpo'});

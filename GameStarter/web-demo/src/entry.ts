@@ -14,12 +14,12 @@ const reportsPlaytest = query.get('chapter') === 'jingzhou' && query.get('playte
 const finalePlaytest = query.get('chapter') === 'luofengpo' && query.get('playtest') === 'pangtong';
 await initializeChapterAccess();
 let chapter = requestedChapter(query.get('chapter'));
-if (!hasPackagedChapter(chapter) || !chapterAccess(localStorage)[chapter].unlocked) {
-    history.replaceState(null, '', `/?view=chapters&locked=${chapter}`);
+const retired = ['grain', 'chapter-three'].includes(query.get('chapter') ?? '');
+if (retired || !hasPackagedChapter(chapter) || !chapterAccess(localStorage)[chapter].unlocked) {
+    history.replaceState(null, '', `/?view=chapters&locked=${retired ? query.get('chapter') : chapter}`);
     chapter = 'wuzhang';
 }
 if (chapter === 'jieting') { await initializeRuntimeMode(); await import('./chapter-three'); }
-else if (chapter === 'grain') { await initializeRuntimeMode(); await import('./chapter-two'); }
 else if (chapter === 'yiling') {
     await import('./chapter-four-rescue');
 }

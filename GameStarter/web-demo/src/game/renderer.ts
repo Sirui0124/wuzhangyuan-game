@@ -71,7 +71,7 @@ export function createGameRenderer(options: RendererOptions) {
         const storyMode = ['thought-prompt', 'thoughts', 'expression'].includes(state.phase) && !ui.home;
         if (ui.home) { cinema.dispose(); ui.filmKey = ''; audio.setMusicPaused(false); audio.setMusic('home'); root.innerHTML = ui.menuMap ? mapHTML() : menu(); }
         else if (ui.previewFilm || state.phase === 'cinematic') {
-            const cinematic = game.currentCinematic(), clips = ui.previewFilm ? (ui.previewFilm === 'prologue' ? movies.prologue ?? [] : ui.previewFilm === 'grain' ? movies.chapterPreview ?? [] : (movies.chapterScenes ?? []).filter(clip => clip.id === ui.previewFilm)) : (movies[cinematic!.group] ?? []).filter(clip => !cinematic!.clipIds || cinematic!.clipIds.includes(clip.id));
+            const cinematic = game.currentCinematic(), clips = ui.previewFilm ? (movies.prologue ?? []) : (movies[cinematic!.group] ?? []).filter(clip => !cinematic!.clipIds || cinematic!.clipIds.includes(clip.id));
             const key = ui.previewFilm ? `chapter-preview:${ui.previewFilm}` : `${state.story.run}:${cinematic!.id}`;
             audio.setMusicPaused(true);
             if (ui.filmKey !== key || !root.querySelector('video')) {

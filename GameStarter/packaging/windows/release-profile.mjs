@@ -1,7 +1,7 @@
 import {cpSync,mkdirSync,readFileSync,writeFileSync,readdirSync,rmSync,statSync,existsSync} from 'node:fs';
 import {resolve,relative,dirname,sep} from 'node:path';
 
-export const releaseChapters=['wuzhang','yiling'];
+export const releaseChapters=['wuzhang','jieting','yiling'];
 const slash=s=>s.replaceAll('\\','/');
 const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]);
 /** Operates exclusively on a fresh packaging copy, never on authored content. */
@@ -18,13 +18,13 @@ export function prepareReleaseWeb(build,target,excludedReason){
  const text=readFileSync(resolve(target,profile),'utf8');
  if(!text.includes('packagedChapters = null'))throw Error('Unexpected release profile module');
  writeFileSync(resolve(target,profile),text.replace('packagedChapters = null',`packagedChapters = ${JSON.stringify(releaseChapters)}`));
- write('release-profile.json',{version:1,chapters:releaseChapters,omitted:['grain','jieting','jingzhou','luofengpo']});
+ write('release-profile.json',{version:1,chapters:releaseChapters,omitted:['grain','chapter-three','jingzhou','luofengpo']});
  // Local compiler output retains all chapter entry points; remove their import edges only in this package.
  const entry=resolve(target,'GameStarter/web-demo/src/entry.js');
  writeFileSync(entry,readFileSync(entry,'utf8')
   .replace(/else if \(chapter === 'luofengpo'\) \{[\s\S]*?\n\}/,"else if (chapter === 'luofengpo') { throw new Error('该章节未包含在本次试玩包中'); }")
-  .replace(/import\(['"]\.\/chapter-(?:two|three|five|seven)\.js['"]\)/g,"Promise.reject(new Error('该章节未包含在本次试玩包中'))"));
- for(const p of walk(resolve(target,'story'))){const n=slash(relative(target,p));if(/chapter-(two|three|five|seven)\./.test(n))remove(n,'chapter-not-in-release');}
+  .replace(/import\(['"]\.\/chapter-(?:two|five|seven)\.js['"]\)/g,"Promise.reject(new Error('该章节未包含在本次试玩包中'))"));
+ for(const p of walk(resolve(target,'story'))){const n=slash(relative(target,p));if(/chapter-(two|five|seven)\./.test(n))remove(n,'chapter-not-in-release');}
  const access=read('story/chapter-access.json');
  for(const spec of access)if(!releaseChapters.includes(spec.id)){spec.nodes=[];spec.successNodes=[];spec.successEndings=[];}
  write('story/chapter-access.json',access);
@@ -39,9 +39,9 @@ export function prepareReleaseWeb(build,target,excludedReason){
  for(const p of walk(resolve(target,'video'))){const n=slash(relative(target,p));if(!films.has('/'+n))remove(n,'unselected-video-or-subtitle');}
  for(const url of films)if(!existsSync(resolve(target,'.'+url)))throw Error(`Release film resource missing: ${url}`);
  const media=read('media/manifest.json');
- const people=new Set(['weiyan','scout','guard','relay','jiangwei','jiangwei_guard','zhugeliang','weiyan_alert','weiyan_resolved','jiangwei_concerned','jiangwei_resolved','zhugeliang_weary','zhugeliang_resolved']);
- for(const id of Object.keys(media.characters))if(!people.has(id))delete media.characters[id];
- for(const id of Object.keys(media.scenes))if(/^(grain_|jieting_|luocheng_|pangtong_)/.test(id))delete media.scenes[id];
+ const people=new Set(['weiyan','scout','guard','relay','jiangwei','jiangwei_guard','zhugeliang','weiyan_alert','weiyan_resolved','jiangwei_concerned','jiangwei_resolved','zhugeliang_weary','zhugeliang_resolved','masu','wangping']);
+ for(const id of Object.keys(media.characters))if(!people.has(id)&&!id.startsWith('jieting-'))delete media.characters[id];
+ for(const id of Object.keys(media.scenes))if(/^(grain_|luocheng_|pangtong_)/.test(id))delete media.scenes[id];
  const art=new Set(['characters','scenes','cinematics','ui'].flatMap(k=>Object.values(media[k]??{})));
  write('media/manifest.json',media);
  for(const p of walk(resolve(target,'media'))){const n=slash(relative(target,p));if(n!=='media/manifest.json'&&!art.has('/'+n))remove(n,'chapter-art-not-in-release');}

@@ -1,3 +1,4 @@
+import {storyDeparture,storyArrival,storyRound,requestStory,recoverFuRecord,recoverRouteRequests} from './story-plans.mjs';
 import {crisis,initCrisis,refreshCrisis,settleCrisis,prepareCrisisEvents,recordCrisisArrival,coverStrength} from './crisis-rules.mjs';
 import {initRoutes,initEightRoutes,ensureBoats,routeTuning,eight,EIGHT_CONFIG,unlockRoutes,arriveRoute,modern,returnStages,advanceStages,routeGuidance,routeAuthority} from './route-config.mjs';
 import {randomUUID} from 'node:crypto';
@@ -17,6 +18,7 @@ export function fresh({seed=1,difficulty='normal',total=2500,rules='eight'}={}){
  const scenarioId=randomUUID();
  const s={schemaVersion:2,balanceVersion:VERSION,scenarioId,revision:0,round:0,roundLimit:6,difficulty,seed:seed>>>0||1,phase:'deceived_and_bereaved',core:createState(design,scenarioId,seed>>>0||1),facts:Object.fromEntries(Object.keys(design.factDefinitions).map(k=>[k,false])),total:2500,reserve:2000,wounded:0,dead:0,units:{'1':{id:'1',name:'甲队',starter:true,men:500,initial:500,deployed:0,state:'ready',at:'camp',target:null,task:null,status:'营中待命',eta:0}},archive:[],nextUnit:2,fronts:Object.fromEntries(Object.entries(FRONTS).map(([id,f])=>[id,{status:'holding',progress:0,work:f.work,scouted:false,urgency:f.urgency}])),messages:[],receipts:[],turns:[],requests:{},seq:0,eventSeq:0,nextSendAt:0,ended:false};
  if(rules==='three'){for(const id of Object.keys(s.fronts))if(!['sha','camp','fu'].includes(id))delete s.fronts[id];initRoutes(s);}else{initEightRoutes(s);s.roundLimit=8;if(rules!=='eight-v2')initCrisis(s,{version:rules==='eight-v3'?'v3':'v4'});}
+ if(s.routeVersion==='eight-front-20261118-v4')s.fieldStory={notes:[],requests:{}};
  s.total=total;s.reserve=total-500;
  message(s,'沙摩柯','火起后，人都冲散了。营口那小卒说有人往谷里去，我追过来，还没见着他们。','dialogue','sha');
  message(s,'张南','前队在营口，我看着他们。冯习还在里面收伤兵。','dialogue','camp');
@@ -83,6 +85,17 @@ export function orders(s,items){
   if(o.action==='retreat'&&u.state==='queued'){archive(draft,u.id,'取消待发军令');continue;}
   if(u.state==='ready'&&['retreat','rest','hold'].includes(o.action)){receipt(draft,`${u.name}在营中待命。`,null,u.id);continue;}
   if(u.state==='ready')u.state='queued';
+  if(o.errand){
+   const allowed=o.target==='camp'?['front_word','check_witnesses']:o.target==='fu'?['bear_witness']:[];
+   if(!draft.fieldStory||!allowed.includes(o.errand)||['retreat','rest','hold'].includes(o.action))fail('这支队伍办不了这项托付。');
+   if(o.target==='camp'&&!(u.at==='camp'&&['queued','ready'].includes(u.state)))fail('口信还在营中，须交给从接应营出发的队伍。');
+   if(o.target==='camp'&&draft.fronts.camp.stages[0].status!=='home')fail('张南还没带前队回营，这趟带不上他们的口信。');
+   const [answer]=requestStory(draft,o.target,[o.errand]);
+   const req=draft.fieldStory.requests[o.errand];
+   if(!req)fail(answer);
+   if(o.errand==='check_witnesses'&&!req.checked)fail('前队的见闻还在核对。可先向张南打听，等下一轮回报，再让这支队伍捎去。');
+   if(!req.done)req.designated=u.id;
+  }
   u.pending={unit:u.id,action:o.action,target:o.target,men:u.men,via:o.via};u.status=u.state==='queued'?'待出发':'新令待执行';
   message(draft,'我',`${unitName(draft,u.id)} · ${u.men}人 · ${TASKS[o.action]}${o.target?' → '+FRONTS[o.target].name:''}${o.via==='side'?' · 南侧路':''}`,'order',o.target,u.id);
  }
@@ -107,7 +120,7 @@ export function prepareSettlement(s){
  for(const [f,route] of Object.entries(s.fronts))if(route.status==='safe'){route.status='home';receipt(s,FRONTS[f].name+'已回到接应营。',f);}
  for(const [id,u] of Object.entries(s.units)){
   if(u.state==='returning'){archive(s,id,'回营');continue;}
-  if(u.pending){const o=u.pending;delete u.pending;
+  if(u.pending){const o=u.pending;delete u.pending;storyDeparture(s,u,o);
    if(o.action==='retreat'){withdraw(s,u,'奉令撤回');receipt(s,`${unitName(s,id)}奉令撤回，正返回接应营，两个时辰后归营。`,u.target,id);continue;}
    const travel=travelRounds(u,o);
    u.task=o.action;u.target=o.target||u.target;u.via=o.via;delete u.transport;
@@ -121,6 +134,7 @@ export function prepareSettlement(s){
    receipt(s,`${unitName(s,id)}已到位，${u.men}人${u.transport==='boat'?'随接应船渡运护送':TASKS[u.task]}。`,u.target,id);
    arriveRoute(s,u.target,u.task,receipt,id);
    recordCrisisArrival(s,u.target,u.task,receipt);
+   storyArrival(s,u);
    if(u.task==='scout'){s.fronts[u.target].scouted=true;if(modern(s)&&u.target==='sha'){s.fronts.sha.searchVerified=true;receipt(s,'侦察队核实了谷道中的部众去向，与沙摩柯联络并确认会合处；找到的人尚待护送，仍失散者不作全数找齐。','sha',id);}if(u.target==='fu'){s.facts.routeScouted=true;if(u.via==='side')s.facts.alternateRouteOpen=true;}receipt(s,'撤路已探明'+(u.via==='side'?'，南侧替代路线可通行':'')+'。',u.target,id);withdraw(s,u,'侦察完成');}
    if(u.task==='verify'){s.facts.liubeiAliveVerified=true;receipt(s,'传令兵与刘备随行队取得联系，确认陛下仍在；反证已送达傅肜。','fu',id);withdraw(s,u,'核实完成');u.verifyReturn=true;}
    if(u.task==='signal'){s.facts.withdrawalSignalDelivered=true;receipt(s,'共同撤离信号已送达。','fu',id);withdraw(s,u,'传信完成');}
@@ -174,8 +188,9 @@ export function completeSettlement(s,prepared,selections){
  if(s.endReason==='deadline')receipt(s,(eight(s)?'十六':'十二')+'时辰已尽，本次调度结束。各路按实际营救状态记录，返程队伍仍在途中，未归营兵力不计入预备兵。');
  if(allHome)receipt(s,`${eight(s)?'八':'三'}路归营。历时${s.round}轮，接应兵力存活${(s.total??2000)-s.dead}人，其中伤${s.wounded}人、阵亡${s.dead}人。`);
  else if(eight(s)&&allSafe)receipt(s,`八路已全部脱险，本次营救成功。历时${s.round}轮；仍在返程的人员按实况记录，不影响营救结果。`);
+ storyRound(s,before);
  s.lastReport={round:s.round,elapsed:s.round*2,ended:s.ended,pool:{reserve:s.reserve,ready:Object.values(s.units).filter(u=>u.state==='ready').reduce((n,u)=>n+u.men,0),outside:Object.values(s.units).filter(u=>u.state!=='ready').reduce((n,u)=>n+u.men,0)},events:s.receipts.filter(x=>x.round===s.round).map(x=>x.text),fronts:Object.entries(s.fronts).filter(([,f])=>f.status!=='locked').map(([id,f])=>({id,...(f.lastCrisisEvent?.round===s.round?{lastCrisisEvent:structuredClone(f.lastCrisisEvent)}:{}),...(f.stages?{stages:f.stages.map(({id,name,status,urgency,assessment,lastResolution})=>({id,name,status,urgency,assessment,lastResolution}))}:{}),before:before.fronts[id].urgency,after:f.urgency,status:f.status})),units:Object.entries(before.units).map(([id,u])=>{const after=s.units[id],arch=s.archive.findLast(a=>a.id===id&&a.closedRound===s.round);return {id,name:u.name||`第${id}队`,target:after?.target||u.pending?.target||u.target,task:TASKS[after?.task||u.pending?.action||u.task]||'营中待命',via:after?.via||u.pending?.via||u.via||'normal',previousState:u.state,wounded:casualties[id]?.wounded||0,dead:casualties[id]?.dead||0,eta:after?.eta||0,before:u.men,after:after?.men??arch?.men??0,state:after?.state??(arch?.reason==='失去战力'?'lost':'home'),status:after?.status??(arch?.reason==='失去战力'?'已无可战兵力':'已归营')};})};
  unlockRoutes(s,receipt);
 }
 export function settle(s){return completeSettlement(s,prepareSettlement(s));}
-export function publicSession(s){s=structuredClone(s);derive(s);for(const f of (crisis(s)?[]:['sha','camp'])){const r=s.fronts[f],cfg=FRONTS[f];r.urgency=r.status!=='holding'?0:Math.max(1,Math.min(100,Math.round(cfg.urgency-r.progress/r.work*(cfg.urgency-9)+Math.max(0,s.round-5)*2)));}return {...s,...(modern(s)?{routeInfo:Object.fromEntries(Object.keys(s.fronts).filter(f=>f!=='fu'&&s.fronts[f].status!=='locked').map(f=>[f,{...routeAuthority(s,f),suggestions:routeGuidance(s,f)}]))}:{}),routeTurns:undefined,seed:undefined,requests:undefined,core:undefined,turns:undefined,archive:undefined,receipts:undefined,grade:s.ended?(s.endReason==='deadline'?'时限已至':eight(s)?'八路全部脱险':s.round<=12&&s.wounded+s.dead<=250?'从容接回':s.wounded+s.dead<=500?'力战接回':'艰难接回'):null};}
+export function publicSession(s){s=structuredClone(s);recoverFuRecord(s);recoverRouteRequests(s);derive(s);for(const f of (crisis(s)?[]:['sha','camp'])){const r=s.fronts[f],cfg=FRONTS[f];r.urgency=r.status!=='holding'?0:Math.max(1,Math.min(100,Math.round(cfg.urgency-r.progress/r.work*(cfg.urgency-9)+Math.max(0,s.round-5)*2)));}return {...s,...(modern(s)?{routeInfo:Object.fromEntries(Object.keys(s.fronts).filter(f=>f!=='fu'&&s.fronts[f].status!=='locked').map(f=>[f,{...routeAuthority(s,f),suggestions:routeGuidance(s,f)}]))}:{}),routeTurns:undefined,seed:undefined,requests:undefined,core:undefined,turns:undefined,archive:undefined,receipts:undefined,grade:s.ended?(s.endReason==='deadline'?'时限已至':eight(s)?'八路全部脱险':s.round<=12&&s.wounded+s.dead<=250?'从容接回':s.wounded+s.dead<=500?'力战接回':'艰难接回'):null};}

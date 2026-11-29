@@ -18,7 +18,7 @@ export class JietingSession {
     private mode: Required<JietingMode>;
     constructor(readonly story: JietingStory, saved?: unknown, mode: JietingMode = {}) {
         this.mode = { aiEnabled: mode.aiEnabled ?? true };
-        this.nodes = indexStoryGraph(story.nodes, story.start, '第三章');
+        this.nodes = indexStoryGraph(story.nodes, story.start, '第二章');
         this.state = { ...emptyProgress(story.start), schema: 1, version: story.version, run: Date.now(), revision: 0, draft: '', selected: [], judgments: [], pendingJudgment: null, checkpoints: {} };
         if (saved != null) this.restore(saved);
         if (!this.state.checkpoints.act1) this.checkpoint('act1');
@@ -205,10 +205,10 @@ export class JietingSession {
         const seen = new Set<string>();
         while (this.nodes.get(this.state.node)?.kind === 'route') {
             const n = this.nodes.get(this.state.node)!;
-            if (seen.has(n.id)) throw new Error('第三章流程形成空循环'); seen.add(n.id);
+            if (seen.has(n.id)) throw new Error('第二章流程形成空循环'); seen.add(n.id);
             if (!this.state.visited.includes(n.id)) { this.markRead(n); for (const e of n.effects ?? []) this.effect(e, n.id); }
             const route = n.routes?.find(r => !r.when || this.matches(r.when));
-            if (!route) throw new Error(`第三章缺少匹配分支：${n.id}`);
+            if (!route) throw new Error(`第二章缺少匹配分支：${n.id}`);
             this.state.node = route.next;
         }
     }
@@ -240,7 +240,7 @@ export class JietingSession {
             case 'discussion-ai': return this.mode.aiEnabled;
             case 'discussion-lure-ready': return this.mode.aiEnabled && lureEligible(this.scores, this.below, 'discussion') && this.state.flags.lurePlanReady === true;
             case 'lure-execution-ready': return this.state.flags.lurePlanReady === true && this.state.flags.lureAuthorized === true && this.state.flags.lureReceptionConfirmed === true && (this.state.flags.lureMethod === 'fixed' ? this.gate('fixed-lure-eligible') : this.gate('discussion-lure-ready'));
-            default: throw new Error(`未知第三章条件：${key}`);
+            default: throw new Error(`未知第二章条件：${key}`);
         }
     }
     private setRoundResult(round: JietingRound, outcome: JietingOutcome, source: 'fixed' | 'ai', j?: JietingJudgment) {
@@ -290,7 +290,7 @@ export class JietingSession {
     }
     private restore(raw: unknown) {
         const s = raw as JietingSave;
-        if (!s || s.schema !== 1 || ![this.story.version, 'jieting-20261026-1a640d464f8a'].includes(s.version) || !Number.isSafeInteger(s.revision) || !Number.isFinite(s.run)) throw new Error('第三章存档版本不兼容');
+        if (!s || s.schema !== 1 || ![this.story.version, 'jieting-20261026-1a640d464f8a'].includes(s.version) || !Number.isSafeInteger(s.revision) || !Number.isFinite(s.run)) throw new Error('第二章存档版本不兼容');
         this.validateProgress(s);
         if (!Array.isArray(s.judgments) || !s.checkpoints || typeof s.checkpoints !== 'object') throw new Error('进言或重试记录缺失');
         const checkpoints: Record<string, JietingCheckpoint> = {};
@@ -313,7 +313,7 @@ export class JietingSession {
         if (!s || !this.nodes.has(s.node) || !unique(s.visited) || s.visited.some(id => !this.nodes.has(id)) || !unique(s.chosen)
             || s.chosen.some(id => !this.story.nodes.some(n => n.options?.some(o => o.id === id))) || !unique(s.clueIds) || !unique(s.scoreEvents)
             || !Array.isArray(s.visits) || new Set(s.visits).size !== s.visits.length || s.visits.some(v => !['wang', 'ma', 'camp'].includes(v))
-            || !s.flags || !s.clueSourceNodes || !s.clueUpdates || !s.sourceReadings || !s.roundResults || !s.followupUsed || !Array.isArray(s.transcript) || !Array.isArray(s.acceptedReasons) || !Array.isArray(s.unresolvedConcerns)) throw new Error('第三章剧情记录不完整');
+            || !s.flags || !s.clueSourceNodes || !s.clueUpdates || !s.sourceReadings || !s.roundResults || !s.followupUsed || !Array.isArray(s.transcript) || !Array.isArray(s.acceptedReasons) || !Array.isArray(s.unresolvedConcerns)) throw new Error('第二章剧情记录不完整');
         for (const id of s.clueIds) {
             const c = this.story.clues.find(c => c.id === id), sources = s.clueSourceNodes[id];
             if (!c || !unique(sources) || !sources.length || sources.some(node => !s.visited.includes(node) || !c.sources.some(v => v.node === node) || typeof s.sourceReadings[node]?.text !== 'string')) throw new Error('线索没有已经读过的来源');

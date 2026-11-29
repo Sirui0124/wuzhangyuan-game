@@ -119,7 +119,7 @@ export function stagePayload(buildRoot, stageRoot, root = workspaceRoot) {
     for (const name of backendFiles) add(resolve(root, 'GameStarter/server', name), `GameStarter/server/${name}`, 'backend');
     // The integrated command-map backend must ship without relying on Node's TS loader.
     const generated = resolve(target, 'compiled-runtime'); mkdirSync(generated, { recursive: true });
-    for (const name of ['campaign-runtime.mjs', 'campaign-engine.mjs', 'model-config.mjs', 'crisis-rules.mjs', 'crisis-v3.mjs', 'crisis-events.mjs', 'crisis-event-ai.mjs', 'fu-ai.mjs', 'report-ai.mjs', 'route-config.mjs', 'route-ai.mjs']) {
+    for (const name of ['campaign-runtime.mjs', 'campaign-engine.mjs', 'story-plans.mjs', 'model-config.mjs', 'crisis-rules.mjs', 'crisis-v3.mjs', 'crisis-events.mjs', 'crisis-event-ai.mjs', 'fu-ai.mjs', 'report-ai.mjs', 'route-config.mjs', 'route-ai.mjs']) {
         const source = resolve(root, 'demos/yiling-ui-prototype-v1', name);
         if (name === 'campaign-engine.mjs') {
             const compiled = resolve(generated, name);

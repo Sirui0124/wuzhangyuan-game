@@ -105,3 +105,6 @@
  .ending-losses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:12px}
  .ending-pagination{min-height:42px;white-space:nowrap}
 }
+
+.ending-prose.folio-result:has(.field-account){align-content:safe center}
+.folio-result .field-account{margin-top:.45em}

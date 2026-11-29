@@ -4,18 +4,8 @@ import {pathToFileURL} from 'node:url';
 export async function polishFixtures(build='outputs/dialogue-polish-20261027/build'){
  const imp=p=>import(pathToFileURL(resolve(build,'GameStarter/web-demo/src/'+p+'.js')));
  const read=p=>JSON.parse(readFileSync(resolve(build,'story/'+p)));
- const {GrainSession}=await imp('chapters/chapter-two/session'),{fixedJudgment}=await imp('chapters/chapter-two/film-dialogue');
- const {grainPolishInput}=await imp('chapters/chapter-two/polish');
  const {createJietingPlaytest}=await imp('chapters/chapter-three/session'),{jietingPolishInput}=await imp('chapters/chapter-three/polish');
  const results=[];
- for(const round of ['O1','O2']){
-  const s=new GrainSession(read('chapter-two.films.json'),undefined,read('chapter-two.films-rubric.json'),false);
-  for(let i=0;i<200&&!(s.current.kind==='open'&&s.current.round===round);i++){if(s.current.kind==='open')s.submit(fixedJudgment(s.current.round,0,s.currentRubric).judgment);if(!s.advance(s.current.options?.[0]?.id))throw Error('grain fixture stuck '+s.current.id);}
-  const wanted=round==='O1'?['LY-X04','LY-X06']:['LY-M06','LY-M07','LY-M08','LY-C11','LY-C12','LY-C14'];
-  s.state.selected=s.clues.filter(c=>wanted.includes(c.id)).map(c=>c.id);
-  s.state.draft=round==='O1'?'你先留下。我去核对记录，查清后如实报，也把结果带回来告诉你。':'我想帮你。先停下还没做的计划，把粮情和各人的责任如实写清，原件都附上。我陪你送报、确认收到，但不能保你免罪。';
-  results.push({id:'gouan-'+round,chapter:'grain',session:s,input:grainPolishInput(s)});
- }
  const story=read('chapter-three.story.json');
  for(const id of ['JT-OPEN-R1','JT-OPEN-R2','JT-OPEN-R3','JT-OPEN-R4','JT-OPEN-R5','JT-OPEN-WITHDRAW','JT-OPEN-LURE']){
   const kind=id.includes('WITHDRAW')?'withdrawal':id.includes('LURE')?'lure':'reinforcement';

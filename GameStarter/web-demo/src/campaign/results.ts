@@ -1,6 +1,6 @@
 /** Cross-chapter facts only: never exposes another chapter's clues, permissions or mutable state. */
 export const RESULT_KEY = 'wzy:chapter-results:v1';
-export const priorChapters = ['wuzhang', 'grain', 'jieting', 'yiling', 'jingzhou', 'chapter-six'] as const;
+export const priorChapters = ['wuzhang', 'jieting', 'chapter-three', 'yiling', 'jingzhou', 'chapter-six'] as const;
 export type PriorChapter = typeof priorChapters[number];
 export type PersonResult = { name: string; fate: 'saved' | 'dead' | 'unknown'; detail: string };
 export type ChapterResult = { chapterId: PriorChapter; status: 'completed' | 'in-progress' | 'missing' | 'invalid';
@@ -8,7 +8,7 @@ export type ChapterResult = { chapterId: PriorChapter; status: 'completed' | 'in
     rescued: number | null; dead: number | null; missing: number | null; detail: string };
 export type CampaignSnapshot = { version: 1; capturedAt: string; results: ChapterResult[] };
 export type ResultStore = Pick<Storage, 'getItem' | 'setItem'>;
-const titles = ['五丈原', '祁山', '街亭', '夷陵', '荆州', '第六章'];
+const titles = ['五丈原', '马谡街亭', '第三章', '夷陵', '荆州', '第六章'];
 export function emptyResult(chapterId: PriorChapter, status: ChapterResult['status'] = 'missing'): ChapterResult {
     return { chapterId, title: titles[priorChapters.indexOf(chapterId)], status, ending: null, source: '', people: [], rescued: null, dead: null, missing: null,
         detail: status === 'missing' ? '尚无本章结果，不据此推断生死。' : status === 'invalid' ? '结果无法核验，未用作劝说依据。' : '本章尚未结束。' };
@@ -21,6 +21,11 @@ export function validateResult(r: ChapterResult): void {
         || (r.status !== 'completed' && (r.people.length || r.rescued !== null || r.dead !== null))) throw new Error('跨章结果不完整。');
 }
 export function validateCampaign(s: CampaignSnapshot): void {
+    // Remap a saved v1 finale snapshot by chapter identity before validating it.
+    if (s?.version === 1 && Array.isArray(s.results) && s.results.length === priorChapters.length
+        && String(s.results[1]?.chapterId) === 'grain' && s.results[2]?.chapterId === 'jieting') {
+        s.results = [s.results[0], s.results[2], emptyResult('chapter-three'), ...s.results.slice(3)];
+    }
     if (!s || s.version !== 1 || typeof s.capturedAt !== 'string' || !Array.isArray(s.results) || s.results.length !== priorChapters.length
         || s.results.some((r,i) => r.chapterId !== priorChapters[i])) throw new Error('此前经历记录不完整。');
     s.results.forEach(validateResult);

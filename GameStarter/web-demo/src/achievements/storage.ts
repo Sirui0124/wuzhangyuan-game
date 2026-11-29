@@ -37,11 +37,8 @@ export function mergeAchievements(legacy: EndingCollection, storage: StorageAcce
 }
 
 /** Recover only recorded terminal outcomes, not guesses from chapter completion flags. */
-export function recoverLegacyAchievements(grain: { version: string; nodes: { id: string; kind: string; ending?: string }[] }, storage: StorageAccess = localStorage) {
+export function recoverLegacyAchievements(storage: StorageAccess = localStorage) {
     try {
-        const saved = JSON.parse(storage.getItem('grain-chapter-two-films-v1') ?? 'null');
-        const node = grain.nodes.find(n => n.id === saved?.node && n.kind === 'finish' && n.ending);
-        if (saved?.version === grain.version && node && Array.isArray(saved.visited) && Number.isFinite(saved.run)) recordAchievements([`grain-${node.ending}`], `grain:${saved.run}`, storage);
         const old = JSON.parse(storage.getItem('jieting-chapter-three-v1:endings') ?? '{}');
         let current: { ending?: string; run?: number } | null = null;
         try { current = JSON.parse(storage.getItem('jieting-chapter-three-v1') ?? 'null'); } catch { /* Ledger remains recoverable without the current save. */ }

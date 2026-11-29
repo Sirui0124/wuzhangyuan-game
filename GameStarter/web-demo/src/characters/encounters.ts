@@ -1,5 +1,5 @@
 /** Authored entrances, never text/name matching. Mentioning a name grants nothing. */
-export type CharacterEntrance = { chapter: 'wuzhang' | 'grain' | 'jieting'; node: string; people: string[]; when: 'enter' | 'complete'; note: string };
+export type CharacterEntrance = { chapter: 'wuzhang' | 'jieting'; node: string; people: string[]; when: 'enter' | 'complete'; note: string };
 export const characterEntrances: CharacterEntrance[] = [
     {chapter:'wuzhang',node:'branch-person:小甲',people:['guard'],when:'complete',note:'新版中实际读到小甲发言。'},
     {chapter:'wuzhang',node:'branch-person:魏延',people:['weiyan'],when:'complete',note:'新版中实际读到魏延发言。'},
@@ -27,18 +27,8 @@ export const characterEntrances: CharacterEntrance[] = [
     { chapter: 'wuzhang', node: 'J03', people: ['jiangwei_guard'], when: 'enter', note: '向亲兵请求通传／C1FIX14Q。' },
     { chapter: 'wuzhang', node: 'J08', people: ['jiangwei'], when: 'enter', note: '到将军面前请求接报／C1T14-request。' },
     { chapter: 'wuzhang', node: 'W02', people: ['weiyan'], when: 'enter', note: '第二次迎魏延；旧档补录。' },
-    { chapter: 'grain', node: 'V02', people: ['gouan'], when: 'complete', note: '伤帐认人影像完成才确认姓名；V01仅见救命队长。' },
-    { chapter: 'grain', node: 'V05', people: ['grain-officer'], when: 'complete', note: '夜间取账中遇粮队管事。' },
-    { chapter: 'grain', node: 'V13', people: ['warehouse-clerk'], when: 'complete', note: '管事陪同核凭据，获仓吏许可。' },
-    { chapter: 'grain', node: 'V17', people: ['frontline-receiver'], when: 'enter', note: '接收人当面核对交付。' },
-    { chapter: 'grain', node: 'V20', people: ['local-levy-handler', 'transport-handler'], when: 'complete', note: '多人交替镜头，片后统一收录，避免提前展示未入镜者。' },
-    { chapter: 'grain', node: 'V23', people: ['old-woman'], when: 'complete', note: '获准访村，亲见老妇人后收录。' },
-    { chapter: 'grain', node: 'V24', people: ['liyan'], when: 'complete', note: '夜访回忆实际呈现李严；此前信件提名不解锁。' },
-    { chapter: 'grain', node: 'V26', people: ['military-clerk'], when: 'complete', note: '返营交差、军吏实际核收材料。' },
-    { chapter: 'grain', node: 'CH2-LY01-012', people: ['gouan'], when: 'enter', note: '文字试玩版认人节点。' },
-    { chapter: 'grain', node: 'CH2-LY02-013', people: ['grain-officer'], when: 'enter', note: '文字试玩版管事允许查阅。' },
 ];
-export type CharacterProgress = { chapter: 'wuzhang' | 'grain' | 'jieting'; entered: string[]; completed: string[]; active?: string; visible: boolean };
+export type CharacterProgress = { chapter: 'wuzhang' | 'jieting'; entered: string[]; completed: string[]; active?: string; visible: boolean };
 export function encounteredCharacters(progress: CharacterProgress): string[] {
     const entered = new Set(progress.entered), completed = new Set(progress.completed);
     return [...new Set(characterEntrances.filter(e => e.chapter === progress.chapter && (e.when === 'complete' ? completed.has(e.node) : entered.has(e.node) || completed.has(e.node))).flatMap(e => e.people))];

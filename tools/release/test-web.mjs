@@ -21,14 +21,18 @@ try{
  await page.locator('[data-map-node=wuzhang] button').click();
  await page.locator('[data-cinema-action=skip]').waitFor();await page.locator('[data-cinema-action=skip]').click();await page.locator('.branch-scene').waitFor();
  report.checks.push('开篇视频解码、Range读取、地图与第一章场景进入');
- const profile=await(await page.request.get(origin+'/release-profile.json')).json();assert.deepEqual(profile.chapters,['wuzhang','yiling']);
+ const profile=await(await page.request.get(origin+'/release-profile.json')).json();assert.deepEqual(profile.chapters,['wuzhang','jieting','yiling']);
  const branch=await(await page.request.get(origin+'/story/chapter-one.branch.json')).json();
  for(const node of branch.nodes??[]){if(node.film)for(const path of [node.film.src,node.film.subtitles].filter(Boolean))assert.equal((await page.request.get(origin+path)).status(),200,path);}
- for(const path of ['/story/chapter-two.json','/story/chapter-three.json','/GameStarter/web-demo/src/chapter-two.js','/GameStarter/web-demo/src/chapter-three.js'])assert.equal((await page.request.get(origin+path)).status(),404,path);
- report.checks.push('包内仅第一章和第四章；其他章节入口与剧情文件缺席，第一章内嵌影片引用完整');
+ for(const path of ['/story/chapter-two.json','/story/chapter-three.json','/GameStarter/web-demo/src/chapter-two.js','/story/chapter-two.films.json'])assert.equal((await page.request.get(origin+path)).status(),404,path);
+ report.checks.push('包内开放第一、二、四章；其他章节入口与剧情文件缺席，第一章内嵌影片引用完整');
+ await page.goto(origin+'/?view=chapters');
+ await page.locator('[data-map-node=jieting] a').click();
+ await page.waitForFunction(()=>!!localStorage.getItem('jieting-chapter-three-v1'));
+ report.checks.push('舆图进入第二章马谡街亭，正式存档写入成功');
  report.chapterFour=await verifyChapterFour(page,origin);
  report.checks.push('第四章先点军旗阅读并开始交谈；正式入口、刷新和旧军令链接沿用同一v4八路八轮局，首轮军报结算通过，旧九路API返回404');
- for(const chapter of ['grain','jieting','jingzhou','luofengpo']){await page.goto(origin+'/?chapter='+chapter);await page.waitForFunction(id=>new URL(location.href).searchParams.get('locked')===id,chapter);}
+ for(const chapter of ['grain','chapter-three','jingzhou','luofengpo']){await page.goto(origin+'/?chapter='+chapter);await page.waitForFunction(id=>new URL(location.href).searchParams.get('locked')===id,chapter);}
  report.checks.push('其余章节维持当前暂未开放状态');
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.missing,[]);report.passed=true;
 }catch(e){report.failure=String(e.stack);throw e;}finally{await browser.close();writeFileSync(resolve(output,'web-verification.json'),JSON.stringify(report,null,2));}

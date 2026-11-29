@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "description": "Preselected mature policy fixture and separately optimized policy. Fixed before final fresh-seed validation; source-controlled and independent of ignored outputs.",
+  "fixedMature": [
+    {
+      "family": "longFirst",
+      "escort": 500,
+      "cover": 200,
+      "dispatch": "spread",
+      "fuCover": 0,
+      "extraWater": 0,
+      "shortDelta": -100,
+      "partial": true,
+      "signal": false,
+      "scout": false,
+      "id": "mature-longFirst-500-200-spread",
+      "group": "fixed-mature"
+    },
+    {
+      "family": "longFirst",
+      "escort": 500,
+      "cover": 300,
+      "dispatch": "spread",
+      "fuCover": 0,
+      "extraWater": 0,
+      "shortDelta": -100,
+      "partial": true,
+      "signal": false,
+      "scout": false,
+      "id": "mature-longFirst-500-300-spread",
+      "group": "fixed-mature"
+    },
+    {
+      "id": "mature-specific-200-300-500",
+      "family": "waterFirst",
+      "priority": [
+        "sha",
+        "fu",
+        "camp",
+        "ma",
+        "cheng",
+        "huang",
+        "du",
+        "wang"
+      ],
+      "escort": 500,
+      "cover": 200,
+      "dispatch": "spread",
+      "fuCover": 0,
+      "routeEscort": {
+        "sha": 500,
+        "fu": 300,
+        "camp": 500,
+        "ma": 500,
+        "cheng": 500,
+        "huang": 500,
+        "du": 500,
+        "wang": 400
+      },
+      "extraWater": 0,
+      "shortDelta": 0,
+      "partial": true,
+      "signal": false,
+      "scout": false,
+      "group": "fixed-mature"
+    },
+    {
+      "id": "mature-target-19",
+      "family": "longFirst",
+      "priority": [
+        "camp",
+        "sha",
+        "fu",
+        "ma",
+        "cheng",
+        "huang",
+        "du",
+        "wang"
+      ],
+      "escort": 500,
+      "cover": 300,
+      "dispatch": "spread",
+      "fuCover": 0,
+      "routeEscort": {
+        "sha": 400,
+        "fu": 300,
+        "camp": 500,
+        "ma": 400,
+        "cheng": 400,
+        "huang": 700,
+        "du": 500,
+        "wang": 400
+      },
+      "extraWater": 0,
+      "shortDelta": 0,
+      "partial": true,
+      "signal": false,
+      "scout": false,
+      "group": "fixed-mature"
+    },
+    {
+      "id": "mature-target-77",
+      "family": "longFirst",
+      "priority": [
+        "camp",
+        "sha",
+        "fu",
+        "ma",
+        "cheng",
+        "huang",
+        "du",
+        "wang"
+      ],
+      "escort": 500,
+      "cover": 300,
+      "dispatch": "spread",
+      "fuCover": 0,
+      "routeEscort": {
+        "sha": 400,
+        "fu": 300,
+        "camp": 500,
+        "ma": 400,
+        "cheng": 500,
+        "huang": 500,
+        "du": 500,
+        "wang": 300
+      },
+      "extraWater": 0,
+      "shortDelta": 0,
+      "partial": true,
+      "signal": false,
+      "scout": false,
+      "group": "fixed-mature"
+    },
+    {
+      "id": "mature-target-96",
+      "family": "waterFirst",
+      "priority": [
+        "sha",
+        "fu",
+        "camp",
+        "ma",
+        "cheng",
+        "huang",
+        "du",
+        "wang"
+      ],
+      "escort": 500,
+      "cover": 300,
+      "dispatch": "spread",
+      "fuCover": 0,
+      "routeEscort": {
+        "sha": 400,
+        "fu": 300,
+        "camp": 400,
+        "ma": 600,
+        "cheng": 400,
+        "huang": 500,
+        "du": 700,
+        "wang": 400
+      },
+      "extraWater": 0,
+      "shortDelta": 0,
+      "partial": true,
+      "signal": false,
+      "scout": false,
+      "group": "fixed-mature"
+    }
+  ],
+  "optimized": [
+    {
+      "id": "opt-400-400-500-600-true",
+      "family": "longFirst",
+      "priority": [
+        "camp",
+        "sha",
+        "fu",
+        "ma",
+        "cheng",
+        "huang",
+        "du",
+        "wang"
+      ],
+      "escort": 500,
+      "cover": 400,
+      "dispatch": "spread",
+      "fuCover": 0,
+      "routeEscort": {
+        "sha": 400,
+        "fu": 300,
+        "camp": 500,
+        "ma": 400,
+        "cheng": 500,
+        "huang": 600,
+        "du": 600,
+        "wang": 400
+      },
+      "extraWater": 0,
+      "shortDelta": 0,
+      "partial": true,
+      "signal": false,
+      "scout": false,
+      "guardFirst": true,
+      "group": "optimized"
+    }
+  ]
+}

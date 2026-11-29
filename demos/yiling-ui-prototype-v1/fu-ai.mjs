@@ -1,3 +1,4 @@
+import {storyClassification,storyResponse,storyContext,requestStory,readRequests} from './story-plans.mjs';
 import {crisisAuthority,crisisReference,validCrisisClaims} from './route-ai.mjs';
 import {readFile} from 'node:fs/promises';
 import {modelConfig,parseJSON} from './model-config.mjs';
@@ -38,7 +39,7 @@ const RESPOND=BASE+'\n'+[
 const OUTCOMES=new Set(design.semanticOutcomes.map(x=>x.id));
 export function authority(s){
  const crisis=crisisAuthority(s,'fu');
- return {...(crisis?{crisis,successCondition:'all_safe',...(crisisReference(s,'fu')?{crisisRef:crisisReference(s,'fu')}:{})}:{}),phase:s.phase,deathClaimSource:'傅肜听见吴军喊话，声称刘备已经遇害',newAidAtRear:Object.entries(s.units).filter(([,u])=>u.at==='rear'&&u.deployed>0&&(!crisis||u.state==='active')).map(([id,u])=>u.name||id+'队'),location:s.phase==='home'?'接应营':s.core.status==='safe'?'撤离后阵、正往接应营返回':'后阵',facts:s.facts,liubei:s.facts.liubeiSafeConfirmed?'safe':s.facts.liubeiAliveVerified?'alive':'unverified',comrades:'dead',furong:s.phase==='home'?'home':s.core.status==='safe'?'safe':'holding',reports:s.receipts.slice(-8).map(({id,text})=>({id,text})),role:'受重恩、护刘备、被假死讯骗、原部众全战死'};
+ return {...(s.fieldStory?{story:storyContext(s,'fu')} : {}),...(crisis?{crisis,successCondition:'all_safe',...(crisisReference(s,'fu')?{crisisRef:crisisReference(s,'fu')}:{})}:{}),phase:s.phase,deathClaimSource:'傅肜听见吴军喊话，声称刘备已经遇害',newAidAtRear:Object.entries(s.units).filter(([,u])=>u.at==='rear'&&u.deployed>0&&(!crisis||u.state==='active')).map(([id,u])=>u.name||id+'队'),location:s.phase==='home'?'接应营':s.core.status==='safe'?'撤离后阵、正往接应营返回':'后阵',facts:s.facts,liubei:s.facts.liubeiSafeConfirmed?'safe':s.facts.liubeiAliveVerified?'alive':'unverified',comrades:'dead',furong:s.phase==='home'?'home':s.core.status==='safe'?'safe':'holding',reports:s.receipts.slice(-8).map(({id,text})=>({id,text})),role:'受重恩、护刘备、被假死讯骗、原部众全战死'};
 }
 export function validateClassification(raw,s,text,history){
  if(!raw||!OUTCOMES.has(raw.outcomeId)||!Array.isArray(raw.quotes)||raw.quotes.length>12||!raw.checks||['requestsWithdrawal','acknowledgesLoss','continuedDuty'].some(k=>typeof raw.checks[k]!=='boolean'))throw Error('AI判定格式不完整，请保留原话重试。');
@@ -66,7 +67,7 @@ export async function talk(s,text,{signal,model,refresh}={}){
  const config=model?null:await modelConfig();
  if(!model&&!config.apiKey)throw Object.assign(Error('本机尚未配置AI，请在游戏设置保存模型配置后重试；本次未推进战局。'),{status:400});
  const call=async(system,input)=>{
-  const result=await(model?model({system,input,signal}):callModel(config,{system,text:JSON.stringify(input),temperature:system===CLASSIFY?.1:.65},signal));
+  const result=await(model?model({system,input,signal}):callModel(config,{system:input.authority?.story?system+'\n'+(system===CLASSIFY?storyClassification:storyResponse):system,text:JSON.stringify(input),temperature:system===CLASSIFY?.1:.65},signal));
   return typeof result==='string'?parseJSON(result):result.text?parseJSON(result.text):result;
  };
  const history=s.turns.filter(x=>x.phase===s.phase).slice(-4);
@@ -76,7 +77,9 @@ export async function talk(s,text,{signal,model,refresh}={}){
  const projected=structuredClone(s);
  if(classified.outcomeId==='ACCEPT_CONTINUED_SERVICE'){projected.facts.withdrawalAccepted=true;if(!['safe','home'].includes(s.phase))projected.phase='withdrawal_accepted';}
  if(crisisAuthority(projected,'fu'))refresh?.(projected);
+ const planned=requestStory(projected,'fu',readRequests(projected,'fu',text,classified),text);
  const nextKnown=authority(projected);
+ if(planned.length)nextKnown.storyAnswer=planned;
  let reply,error;
  for(let attempt=0;attempt<2;attempt++){
   try{

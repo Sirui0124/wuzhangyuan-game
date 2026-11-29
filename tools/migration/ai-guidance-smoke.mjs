@@ -68,13 +68,6 @@ try {
   assert.equal(await fifth.page.locator('#jz-inquiry').inputValue(), '这份军报是谁亲眼看见的？');
   checks.push('荆州提示预设问题与自由追问的区别；配置返回保留问题草稿');
   await fifth.context.close();
-  const second = await fixture();
-  await second.context.addInitScript(() => localStorage.setItem('wuzhang-chapter-history-v1', JSON.stringify({version:1,entered:['wuzhang'],completed:['wuzhang']})));
-  await second.page.goto(base + '/?chapter=grain&playtest=open1');
-  await second.page.locator('[data-fixed-speech]').first().waitFor();
-  assert.match(await second.page.locator('.ai-guidance').innerText(), /预设发言/);
-  checks.push('第二章未配置时保留预设发言，并能打开共用配置');
-  await second.context.close();
   // Fourth-chapter AI configuration and failure handling belong to the eight-route shell suite.
   assert.deepEqual(errors, []); assert.equal(modelCalls, 0);
   writeFileSync(out + '/verification.json', JSON.stringify({ checks, errors, modelCalls }, null, 2));

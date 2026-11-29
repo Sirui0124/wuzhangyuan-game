@@ -79,7 +79,7 @@ try{
    assert.equal(unlocked['branch-dismissed'],undefined);
    await choose(p,'rewind');assert.equal(await p.locator('.branch-scene').getAttribute('data-node'),'C01-GUARD-2');
   }
-  else {await choose(p,'continue');if(name==='formal'){assert.equal(await p.locator('[data-choice="next"]').count(),0);await choose(p,'stop');await p.locator('.chapter-map').waitFor();checks.push('next-chapter-respects-current-release-lock');}else{await choose(p,'stop');assert.ok(await p.locator('.chapter-map').count());assert.equal(await p.locator('[data-map-node="grain"]').getAttribute('class'),'map-chapter locked');}}
+  else {await choose(p,'continue');if(name==='formal'){await click(p,'[data-choice="next"]');await p.waitForURL('**/?chapter=jieting');await p.locator('.game-hud').waitFor();checks.push('first-ending-opens-jieting');}else{await choose(p,'stop');assert.ok(await p.locator('.chapter-map').count());assert.equal(await p.locator('[data-map-node="chapter-three"]').getAttribute('class'),'map-chapter locked');}}
   checks.push(name);await ctx.close();
  }
  for(const mode of ['unclear','anger']){

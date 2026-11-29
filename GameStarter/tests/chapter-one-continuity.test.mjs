@@ -6,10 +6,10 @@ const story=JSON.parse(readFileSync(new URL('../../content/chapters/wuzhang/chap
 const make=(entry=story.entry,source=story)=>new BranchProgress({...source,entry});
 function settle(b){for(let i=0;i<200;i++){if(b.noticePending)b.openNotice();else if(!b.atLastLine||b.dialogue.pending||b.dialogue.node.kind==='passage'||b.dialogue.node.autoChoice)b.next();else return;}throw Error('loop');}
 function start(b){settle(b);b.choose('enemy');settle(b);b.choose('meet');settle(b);b.choose('concern_joint');settle(b);}
-test('天亮与粮册先于结算和询问显示，隐藏旧祁山入口',()=>{
+test('天亮与粮册先于结算和询问显示，结尾接入街亭',()=>{
  const dawn=make('C01-JOINT-DAWN');assert.match(dawn.currentLine.text,/天色渐明/);assert.equal(dawn.dialogue.nodeId,'C01-JOINT-DAWN');dawn.next();assert.equal(dawn.dialogue.nodeId,'C01-END-JOINT');
  const tail=make('C01-EPILOGUE'),texts=[];while(!tail.atLastLine){texts.push(tail.currentLine.text);tail.next();}texts.push(tail.currentLine.text);
- assert.match(texts[0],/七日期满/);assert(texts.findIndex(t=>t.includes('祁山粮运'))<texts.findIndex(t=>t.includes('那次的粮册')));assert.deepEqual(tail.dialogue.choices.map(c=>c.id),['stop']);
+ assert.match(texts[0],/七日期满/);assert(texts.findIndex(t=>t.includes('祁山粮运'))<texts.findIndex(t=>t.includes('那次的粮册')));assert.deepEqual(tail.dialogue.choices.map(c=>c.id),['next','stop']);tail.choose('next');assert.equal(tail.dialogue.node.boundary.chapter,'jieting');
 });
 test('转呈只显示我与小甲的交接对白，随后播守夜问责合片，再进入死亡结局及回溯',()=>{
  const b=make('C01-FAIL-HANDOFF');

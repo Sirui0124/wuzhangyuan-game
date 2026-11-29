@@ -84,7 +84,7 @@ test('快照重演稳定，篡改路线或错误版本被拒绝，调用方修�
 test('缺失/损坏记录不会伪造死亡，未归不等于死亡，正负经历改变实际对白',()=>{
  const h=history();assert.equal(campaignEvidence(h).saved.length,0);assert.equal(campaignEvidence(h).lost.length,0);
  h.results[3]={...emptyResult('yiling'),status:'completed',ending:'reception',source:'yiling',rescued:45,missing:20,detail:'接应已完成'};
- h.results[2]={...emptyResult('jieting'),status:'completed',ending:'hold-masu-dies',source:'jieting',people:[{name:'马谡',fate:'dead',detail:'马谡战死。'}],detail:'守住街亭'};
+ h.results[1]={...emptyResult('jieting'),status:'completed',ending:'hold-masu-dies',source:'jieting',people:[{name:'马谡',fate:'dead',detail:'马谡战死。'}],detail:'守住街亭'};
  assert.equal(campaignEvidence(h).lost.length,1);assert.match(campaignEvidence(h).savedText,/45/);
  assert.ok(play({},h).transcript.some(l=>l.text.includes('马谡战死')));
  assert.ok(play({'PT-S0':'hope','PT-HOPE-CHOICE':'modest'},h).transcript.some(l=>l.text.includes('45')));

@@ -165,7 +165,7 @@ export function createBranchView(root: HTMLElement, game: ChapterOneSession, med
             cancel();status='';
             if(action==='choose') {
                 game.branchAct('choose',target.dataset.choice);
-                if(game.branch?.dialogue.nodeId==='C01-NEXT-CHAPTER' && game.branch.completed)location.assign('/?chapter=grain');
+                if(game.branch?.dialogue.nodeId==='C01-NEXT-CHAPTER' && game.branch.completed)location.assign('/?chapter=jieting');
             }
             else if(action==='offline')game.branchAct('offline',target.dataset.outcome,target.dataset.words);
             else if(action==='next'||action==='retry'||action==='notice')game.branchAct(action);

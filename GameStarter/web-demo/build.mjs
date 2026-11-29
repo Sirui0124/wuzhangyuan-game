@@ -46,7 +46,6 @@ for (const clip of cinematicMedia.clips) {
 mkdirSync(resolve(destination, 'story'), { recursive: true });
 writeChapterAccess(resolve(root,'../..'), destination);
 cpSync(resolve(root, '../../content/chapters/wuzhang/endings.json'), resolve(destination, 'story/endings.json'));
-for (const file of ['chapter-two.films.json','chapter-two.films-rubric.json']) cpSync(resolve(root,'../../content/chapters/grain',file),resolve(destination,'story',file));
 cpSync(resolve(root,'../../content/chapters/jieting/chapter-three.story.json'),resolve(destination,'story/chapter-three.story.json'));
 cpSync(resolve(root,'../../content/chapters/jingzhou/chapter-five.reports.json'),resolve(destination,'story/chapter-five.reports.json'));
 cpSync(resolve(root,'../../content/chapters/luofengpo/chapter-seven.story.json'),resolve(destination,'story/chapter-seven.story.json'));
@@ -56,8 +55,6 @@ const branchSource = readFileSync(resolve(root, '../../content/chapters/wuzhang/
 writeFileSync(resolve(destination, 'story/chapter-one.branch.json'), branchSource);
 writeFileSync(resolve(destination, 'story/chapter-one.script.json'), scriptSource);
 writeFileSync(resolve(destination, 'story/chapter-one.flow.json'), flowSource);
-cpSync(resolve(root, '../../content/chapters/grain/chapter-two.playable.json'), resolve(destination, 'story/chapter-two.playable.json'));
-cpSync(resolve(root, '../../content/chapters/grain/chapter-two.rubric.json'), resolve(destination, 'story/chapter-two.rubric.json'));
 writeFileSync(resolve(destination, 'story/session-manifest.json'), JSON.stringify({ contentVersion: createHash('sha256').update(scriptSource).update(flowSource).update(branchSource).digest('hex') }));
 const visuals = JSON.parse(readFileSync(resolve(root, 'visual-assets.json'), 'utf8'));
 const visualManifest = { version: visuals.version, characters: {}, scenes: {}, cinematics: {}, ui: {}, fallbackCharacters: visuals.fallbackCharacters, missing: [] };

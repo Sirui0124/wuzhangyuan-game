@@ -1666,9 +1666,8 @@
       "choices": [
         {
           "id": "next",
-          "label": "再往前，去祁山",
-          "target": "C01-NEXT-CHAPTER",
-          "legacy": true
+          "label": "前往街亭",
+          "target": "C01-NEXT-CHAPTER"
         },
         {
           "id": "stop",
@@ -1719,16 +1718,16 @@
       "lines": [
         {
           "speaker": "演出",
-          "text": "帐前的灯火渐远。祁山的粮道，在眼前铺开。"
+          "text": "帐前的灯火渐远。我又听见了军营里的马嘶声。"
         }
       ],
       "boundary": {
         "kind": "next_chapter",
-        "chapter": "grain",
+        "chapter": "jieting",
         "implemented": true
       },
       "note": "确认后进入正式第二章。",
-      "displayTitle": "再赴祁山"
+      "displayTitle": "前往街亭"
     },
     {
       "id": "C01-EXIT",

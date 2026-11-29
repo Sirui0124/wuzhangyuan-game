@@ -1,3 +1,4 @@
+import {storyClassification,storyResponse,storyContext,requestStory,readRequests} from './story-plans.mjs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {modelConfig,parseJSON} from './model-config.mjs';
@@ -52,13 +53,20 @@ export function validCrisisClaims(claims,known){
  const hasRef=Object.hasOwn(claims,'crisisRef'),hasFull=Object.hasOwn(claims,'crisis');
  return (hasRef||hasFull)&&(!hasRef||claims.crisisRef===known.crisisRef)&&(!hasFull||isDeepStrictEqual(claims.crisis,known.crisis));
 }
-function authority(s,front){const known=routeAuthority(s,front);known.availableSpeakers=speakers(known);if(eight(s)){known.successCondition='all_safe';known.rescued=['safe','home'].includes(known.status);}const crisis=crisisAuthority(s,front);if(crisis)known.crisis=crisis;const ref=crisisReference(s,front);if(ref)known.crisisRef=ref;return known;}
+function authority(s,front){const known=routeAuthority(s,front);const story=storyContext(s,front);if(story)known.story=story;known.availableSpeakers=speakers(known);if(eight(s)){known.successCondition='all_safe';known.rescued=['safe','home'].includes(known.status);}const crisis=crisisAuthority(s,front);if(crisis)known.crisis=crisis;const ref=crisisReference(s,front);if(ref)known.crisisRef=ref;return known;}
 export function validateRouteClassification(raw,s,front,text,history){
  if(!raw||!['DIALOGUE_ONLY','COOPERATE_SEARCH','ARRANGE_RELAY','WITHDRAW_PLAN'].includes(raw.outcome)||!raw.checks||['waitForVerifiedSearch','rearEscort','keepCover'].some(k=>typeof raw.checks[k]!=='boolean')||!Array.isArray(raw.quotes)||raw.quotes.length>8)throw Error('AI未完整核对安排，请重试原话。');
  if(NEW_ROUTES.has(front)&&raw.outcome!=='DIALOGUE_ONLY')throw Error('本路对话不能改变实地接应状态。');
  const sources=new Map([...history.map(t=>[t.playerId,t.player]),['current',text]]);
  if(raw.quotes.some(q=>typeof q.text!=='string'||q.text.length<2||!sources.get(q.messageId)?.includes(q.text)))throw Error('AI引用不符，请重试。');
  if(raw.outcome!=='DIALOGUE_ONLY'&&!raw.quotes.length)throw Error('AI未提供原话依据。');
+ if(front==='camp'&&readRequests(s,'camp',text,raw).length){
+  const basis=raw.quotes.map(q=>q.text).join('，');
+  const describesCover=/掩护|断后|接防|守(?:住|着)?营口|接替.{0,5}(?:守|挡)|挡(?:住)?追兵/.test(basis);
+  const describesEscort=/护送|接应|接走|护住|护着|带.{0,6}伤(?:员|兵)|照应.{0,6}后队|送.{0,6}伤(?:员|兵)/.test(basis);
+  if(raw.outcome==='ARRANGE_RELAY'&&!(describesCover&&describesEscort))
+   return {...raw,outcome:'DIALOGUE_ONLY',checks:{...raw.checks,rearEscort:false,keepCover:false}};
+ }
  if(raw.outcome==='COOPERATE_SEARCH'&&(front!=='sha'||!raw.checks.waitForVerifiedSearch))throw Error('AI未核对搜寻安排。');
  if(raw.outcome==='ARRANGE_RELAY'&&(front!=='camp'||!raw.checks.rearEscort||!raw.checks.keepCover||s.fronts.camp.stages[0].status!=='holding'))throw Error('AI未核对前后队交接时机。');
  return raw;
@@ -87,7 +95,7 @@ export function validateRouteReply(raw,known){
 export async function talkRoute(s,front,text,{model,signal,refresh}={}){
  if(!SPEAKERS[front]||!s.fronts[front]||s.fronts[front].status==='locked')throw Error('尚未收到这一路的消息。');
  const config=model?null:await modelConfig();if(!model&&!config.apiKey)throw Object.assign(Error('尚未配置AI，请在设置中配置后重试；本次未计问答或推进战局。'),{status:400});
- const call=async(system,input)=>{const r=await(model?model({system,input,signal}):callModel(config,{system,text:JSON.stringify(input),temperature:system===ROUTE_CLASSIFY?.1:.55},signal));return typeof r==='string'?parseJSON(r):r.text?parseJSON(r.text):r;};
+ const call=async(system,input)=>{const r=await(model?model({system,input,signal}):callModel(config,{system:input.authority?.story?system+'\n'+(system===ROUTE_CLASSIFY?storyClassification:storyResponse):system,text:JSON.stringify(input),temperature:system===ROUTE_CLASSIFY?.1:.55},signal));return typeof r==='string'?parseJSON(r):r.text?parseJSON(r.text):r;};
  const history=(s.routeTurns||[]).filter(t=>t.front===front).slice(-4),known=authority(s,front);
  const checked=async(system,input,validate)=>{let error;for(let attempt=0;attempt<2;attempt++){try{return validate(await call(system,{...input,...(attempt?{correction:error.field?error.message+' 请核对字段 '+error.field:error.message}: {})}));}catch(e){error=e;if(signal?.aborted||attempt)throw e;}}};
  const classification=await checked(ROUTE_CLASSIFY,{authority:known,history,current:{messageId:'current',text}},raw=>validateRouteClassification(raw,s,front,text,history));
@@ -95,7 +103,9 @@ export async function talkRoute(s,front,text,{model,signal,refresh}={}){
  if(classification.outcome==='COOPERATE_SEARCH'||classification.outcome==='ARRANGE_RELAY')projected.fronts[front].planAccepted=true;
  if(classification.outcome==='WITHDRAW_PLAN')projected.fronts[front].planAccepted=false;
  if(crisisAuthority(projected,front))refresh?.(projected);
+ const planned=requestStory(projected,front,readRequests(projected,front,text,classification),text);
  const nextKnown=authority(projected,front);
+ if(planned.length)nextKnown.storyAnswer=planned;
  const expectedClaims={status:nextKnown.status,searchVerified:nextKnown.searchVerified,planAccepted:nextKnown.planAccepted,stages:nextKnown.stages.map(({id,status})=>({id,status})),...(NEW_ROUTES.has(front)?{knowledge:nextKnown.knowledge}:{}),...(nextKnown.crisisRef?{crisisRef:nextKnown.crisisRef}:nextKnown.crisis?{crisis:nextKnown.crisis}:{})};
  const replies=await checked(ROUTE_RESPOND,{authority:nextKnown,expectedClaims,classification,history,current:text},raw=>validateRouteReply(raw,nextKnown));
  return {replies,classification,accepted:nextKnown.planAccepted,promptVersion:ROUTE_PROMPT_VERSION,model:config?.model||'test-double'};

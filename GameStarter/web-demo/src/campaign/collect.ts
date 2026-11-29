@@ -6,7 +6,7 @@ import { emptyResult, priorChapters, RESULT_KEY, validateResult, type CampaignSn
 import { commandId, commandSource, YILING_CAMPAIGN_KEY } from './yiling-result';
 type FetchJSON = (url: string) => Promise<any>;
 const fetchJSON: FetchJSON = async url => { const r = await fetch(url); if (!r.ok) throw new Error('章节正文未载入'); return r.json(); };
-const keys = ['wuzhang-chapter-session-v1','grain-chapter-two-films-v1','jieting-chapter-three-v1','yiling-chapter-four-v1','jingzhou-chapter-five-v1',''];
+const keys = ['wuzhang-chapter-session-v1','jieting-chapter-three-v1','','yiling-chapter-four-v1','jingzhou-chapter-five-v1',''];
 export async function collectCampaign(store: ResultStore = localStorage, read: FetchJSON = fetchJSON): Promise<CampaignSnapshot> {
     const results = await Promise.all(priorChapters.map(async (id,index): Promise<ChapterResult> => {
         const key = keys[index]; let r = emptyResult(id);
@@ -35,16 +35,6 @@ export async function collectCampaign(store: ResultStore = localStorage, read: F
             if (id === 'wuzhang') {
                 if (s.schemaVersion!==1 || s.chapterId!==id || !s.story || !Array.isArray(s.story.completed)) throw new Error('存档身份错误');
                 if (['ending','map'].includes(s.phase) && ['safe'].includes(s.end)) done(s.end,'守灯与军情交接完成，但北伐困境仍在。');
-            } else if (id === 'grain') {
-                const story = await read('/story/chapter-two.films.json');
-                if (s.version!==story.version || !Array.isArray(s.visited) || !Array.isArray(s.chosen)) throw new Error('存档身份错误');
-                const n = story.nodes.find((n:any)=>n.id===s.node); if (!n) throw new Error('节点不存在');
-                if (n.kind==='finish' && !s.end) {
-                    done(n.ending,n.text);
-                    if (['E1','E2'].includes(n.ending)) r.people=[{name:'苟安',fate:'saved',detail:n.ending==='E1'?'苟安与你共同补报，活着面对后续处置。':'苟安当时被救下；案中的责任并未因此消失。'}];
-                    else if (n.ending==='E5') r.people=[{name:'苟安',fate:'unknown',detail:'苟安被放行，后来赴魏散谣，不能写成安稳归乡。'}];
-                    // “人没回来” and a conviction are not proof of death.
-                }
             } else if (id === 'jieting') {
                 const story = await read('/story/chapter-three.story.json') as JietingStory;
                 const session = new JietingSession(story,s), n=session.current;

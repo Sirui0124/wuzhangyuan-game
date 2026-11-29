@@ -1,7 +1,7 @@
 import {CampaignClient,SESSION_KEY,integrated,formal,read,type OrderPreview} from './campaign-client.js';
 import {showEnding} from './ending-report.js';
 import {closeFrontStory, openFrontStory, storyContact, conditionLabel, conditionDetail, routeBrief} from './front-story.js';
-import {resolveCampaignOrders,batchName,describe,names,type Front,type Address,type Order} from './campaign-intent.js';
+import {immediatePlan,resolveCampaignOrders,batchName,describe,names,type Front,type Address,type Order} from './campaign-intent.js';
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const FS:Front[]=['fu','camp','sha','ma','cheng','du','wang','huang'];
@@ -39,7 +39,7 @@ function key(){return (client.session?.scenarioId||'connecting')+'-'+(ui.mode===
 function feedback(text:string){$('feedback').textContent=text;$('configure-ai').hidden=!formal||!/未配置AI/.test(text);}
 const GUIDE=[
  {title:'先看前线',text:'点军图上的军旗，看看这一路为何被困。危机表示当下撤离的难度。100仍可能救回，时限看右侧轮次。',action:'查看这一路'},
- {title:'问清处境',text:'在下方输入框问话，也可点推荐问题填入。甲队500人待命，另有预备兵2000人。',action:'去问话'},
+ {title:'问清处境',text:'可以在下方打听消息，也可以直接写自己想到的办法。甲队500人待命，另有预备兵2000人。',action:'去问话'},
  {title:'安排接应',text:'点“传令”写下调度，再点“预览军令”核对队伍和到位时间。新编按100人调派，最多同时5队。',action:'去传令'},
  {title:'让军令执行',text:'右侧可查看各队状态。准备妥当后点“结束本轮”，部队才会行动、送回军报。',action:'查看军情'}
 ];
@@ -55,9 +55,13 @@ function showReport(){const s=client.session,r=s?.lastReport;if(!r)return;
  const crisis=r.fronts.filter(f=>f.status!=='locked').map(f=>{const d=f.after-f.before;return `<div class="crisis-row has-stages" data-report-front="${f.id}"><strong>${names[f.id]}</strong><small>${f.stages?f.stages.map(x=>esc(batchName(f.id,x,s.routeInfo?.sha?.searchVerified))+'：'+(x.status==='home'?'已归营':x.status==='safe'?'已脱险 · 返程中':'尚未撤出')+(x.status==='holding'&&!s.ended?' · '+esc(conditionDetail(x)):'')+(typeof x.urgency==='number'?' · 危机 '+crisisText(x.urgency):'')).join('；'):f.status==='home'?'已归营':f.status==='safe'?'已脱险 · 返程中':'仍受困'}</small><span>${f.after}<b class="${d>0?'rise':d<0?'fall':'unchanged'}">${d>0?'+':''}${d||'—'}</b></span></div>`;}).join('');
  const prose=r.narrative?.paragraphs.map(p=>`<article class="report-prose"><h4>${p.front==='camp-base'?'接应营':names[p.front as Front]||'前线'}</h4><p>${esc(p.text)}</p></article>`).join('')||r.events.map(t=>`<p>${esc(t)}</p>`).join('');
  const eventProse=(r.crisisEvents||r.fronts.flatMap(f=>f.lastCrisisEvent?[f.lastCrisisEvent]:[])||[]).map(e=>`<article class="report-prose" data-crisis-event="${esc(e.eventId)}"><h4>${names[e.front]} · 危机 ${e.before} → ${e.after}（${e.after-e.before>0?'+':''}${e.after-e.before}）</h4>${prose.includes(esc(e.text))?'':`<p>${esc(e.text)}</p>`}</article>`).join('');
+ const fieldReports=(s.fieldStory?.notes||[]).filter(n=>n.round===r.round).map(n=>{
+  const canDispatch=n.key.startsWith('ma_scout_return')&&!s.ended;
+  return `<article class="report-prose" data-field-note="${esc(n.key)}"><h4>${names[n.front]} · 回信</h4><p>${esc(n.text)}</p>${canDispatch?'<button type="button" id="dispatch-from-letter">据回信拟令</button>':''}</article>`;
+ }).join('');
  const pool=r.pool?`<div class="report-pool"><span>营中可调 <strong>${r.pool.reserve+r.pool.ready}</strong>人（预备 ${r.pool.reserve}，待命队 ${r.pool.ready}）</span><span>在外 <strong>${r.pool.outside}</strong>人</span></div>`:'';
  const units=r.units.map(u=>`<tr><td><strong>${esc(u.name)}</strong><small>${u.target?names[u.target]: '接应营'}</small></td><td>${esc(u.task||'本轮差遣')}<small>${u.via==='side'?'经南侧路':''}</small></td><td>${u.before} → <strong>${u.after}</strong><small>${u.wounded||u.dead?`伤 ${u.wounded||0} · 亡 ${u.dead||0}`:'无新增伤亡'}</small></td><td>${u.state==='returning'?'返程中':u.state==='marching'?'行军中':u.state==='ready'?'营中待命':u.state==='home'?'已归营':u.state==='lost'?'无可战兵力':esc(u.status)}<small>${u.state==='returning'?'两个时辰后归营':u.state==='marching'?`${(u.eta||1)*2}个时辰后到位`:''}</small></td></tr>`).join('');
- $('round-report-body').innerHTML=`<section class="report-fronts"><div class="report-section-head"><h3>各路军情</h3><small>危机度 / 本轮变化</small></div>${crisis}</section><section class="report-narrative"><h3>本轮战报</h3>${prose}${eventProse}</section><section class="report-deployment"><div class="report-section-head"><h3>接应兵力派遣</h3></div>${pool}<div class="report-table-wrap"><table class="report-table"><thead><tr><th>队伍 / 去向</th><th>差遣</th><th>轮初 → 现有</th><th>当前去向</th></tr></thead><tbody>${units}</tbody></table></div></section>`+(r.ended?'<p class="report-end">'+(allEightSafe()?'八路人员均已脱险，本次营救成功。'+(Object.values(s.units).some(u=>u.state==='returning')?'接应部队仍有返程者，尚未计入营中可用兵力。':''):s.endReason==='deadline'?timeTitle()+'已尽，按当前军情结算。已脱险的路线计为营救成功；尚在返程的部队不会提前计入营中兵力。':'本次营救结束。')+'</p>':'');
+ $('round-report-body').innerHTML=`<section class="report-fronts"><div class="report-section-head"><h3>各路军情</h3><small>危机度 / 本轮变化</small></div>${crisis}</section><section class="report-narrative"><h3>本轮战报</h3>${fieldReports}${prose}${eventProse}</section><section class="report-deployment"><div class="report-section-head"><h3>接应兵力派遣</h3></div>${pool}<div class="report-table-wrap"><table class="report-table"><thead><tr><th>队伍 / 去向</th><th>差遣</th><th>轮初 → 现有</th><th>当前去向</th></tr></thead><tbody>${units}</tbody></table></div></section>`+(r.ended?'<p class="report-end">'+(allEightSafe()?'八路人员均已脱险，本次营救成功。'+(Object.values(s.units).some(u=>u.state==='returning')?'接应部队仍有返程者，尚未计入营中可用兵力。':''):s.endReason==='deadline'?timeTitle()+'已尽，按当前军情结算。已脱险的路线计为营救成功；尚在返程的部队不会提前计入营中兵力。':'本次营救结束。')+'</p>':'');
  const dialog=$<HTMLDialogElement>('round-report');if(!dialog.open)dialog.showModal();
 }
 function syncRound(){const s=client.session;if(!s)return;const limit=s.roundLimit||6;
@@ -88,7 +92,7 @@ function updateCooldown(){const s=client.session,count=chatCount();
 }
 function resizeDraft(){draft().style.height='auto';draft().style.height=Math.min(88,Math.max(44,draft().scrollHeight))+'px';setHeight();}
 function parse(){
- return resolveCampaignOrders(draft().value,ui.address,client.session?.units||{});
+ return resolveCampaignOrders(draft().value,ui.address,client.session?.units||{},!!client.session?.fieldStory);
 }
 async function quoteOrders(){
  if(quoting)return;
@@ -129,8 +133,8 @@ function render(){
  $('filter-current').textContent=front?names[ui.front]+'往来':'本次调度';$('filter-all').textContent='所有传令';for(const f of ['current','all'])$('filter-'+f).setAttribute('aria-pressed',String(ui.filter===f));
  $('mode-toggle').setAttribute('aria-pressed',String(!front));$('mode-toggle').setAttribute('aria-expanded',String(!front));$('mode-label').textContent=front?'传令':'返回传话';$('mode-toggle').setAttribute('aria-label',front?'切换为传令':'切换为传话');
  $('mode-note').textContent=s?.ended?`${resultText()} · ${s.round}轮 · 伤${s.wounded} 亡${s.dead}`:front?'联络前线，了解各路处境':'确认传令后入列，结束本轮执行';
- document.querySelector('.composer')!.classList.toggle('has-preview',!!preview);$('send-home').append($('send'));$('preview').hidden=!preview;$('preview').innerHTML=preview?`<div class="preview-summary"><h2 class="preview-title">军令预览</h2><p class="preview-note">确认后余 ${estimate?.reserve} 预备兵、${estimate?.freeSlots} 个空队位。</p></div><div class="preview-orders">${preview.map((o,i)=>`<p class="order-line">${esc(previewLine(o,i))}</p>`).join('')}</div>`:'';
- $('dispatch-address').hidden=front||!!preview;input.hidden=!!preview;input.disabled=!s;input.placeholder=front?'问'+names[ui.front]+'……':'写下军令，例如：派400人接应沙摩柯……';input.value=ui.drafts[key()]||'';
+ document.querySelector('.composer')!.classList.toggle('has-preview',!!preview);$('send-home').append($('send'));$('preview').hidden=!preview;$('preview').innerHTML=preview?`<div class="preview-summary"><h2 class="preview-title">军令预览</h2><p class="preview-note">确认后余 ${estimate?.reserve} 预备兵、${estimate?.freeSlots} 个空队位。${s?.fieldStory&&immediatePlan(ui.drafts[key()]||'').later?' 后续安排等回报后再下令。':''}</p></div><div class="preview-orders">${preview.map((o,i)=>`<p class="order-line">${esc(previewLine(o,i))}</p>`).join('')}</div>`:'';
+ $('dispatch-address').hidden=front||!!preview;input.hidden=!!preview;input.disabled=!s;input.placeholder=front?(s?.fieldStory&&['ma','camp','fu'].includes(ui.front)?'与'+names[ui.front]+'商量你的办法……':'问'+names[ui.front]+'……'):'写下军令，例如：派400人接应沙摩柯……';input.value=ui.drafts[key()]||'';
  const addressed=ui.address.target==='auto'?null:ui.address.target;
  const hinted=preview?(preview.every(o=>o.target===preview![0].target)?preview[0].target:null):addressed;
  $('order-brief').textContent=!front&&s&&hinted&&s.fronts[hinted].status==='holding'?names[hinted]+' · '+routeBrief(hinted,s):'';
@@ -140,6 +144,12 @@ function render(){
  $('order-target').innerHTML='<option value="auto">自动识别</option>'+available.map(f=>`<option value="${f}">${names[f]}</option>`).join('');
  $<HTMLSelectElement>('order-unit').value=ui.address.unit;$<HTMLSelectElement>('order-target').value=ui.address.target;
  $('suggestions').hidden=!front||!!preview;$('suggestions').innerHTML=guidance().map(q=>`<button data-suggestion="${esc(q)}">${esc(q)}</button>`).join('');
+ const plans=s?.fieldStory?.requests;
+ if(front&&ui.front==='ma'&&!s?.ended&&!s?.fronts.ma.localOrganization&&plans&&(plans.find_party||plans.escort_party)){
+  const scout=!!plans.find_party;
+  const word=scout?'派100人随驿卒探路':'派400人随驿卒护送马良';
+  $('suggestions').insertAdjacentHTML('beforeend',`<button data-plan-draft="${word}">拟${scout?'探路':'护送'}军令（可改人数）</button>`);
+ }
  $('send').textContent=preview?'确认传令':front?'传话':'预览军令';$('suggest').hidden=!preview;
  $('army-roster').innerHTML=s?`<div class="pool-summary"><span>新编可用预备兵 <strong>${s.reserve}</strong>人</span><small>在外 ${Object.values(s.units).filter(u=>u.state!=='ready').reduce((n,u)=>n+u.men,0)} · ${Object.keys(s.units).length}/5队${s.wounded||s.dead?` · 伤${s.wounded} 亡${s.dead}`:''}</small>${s.total!==2500?`<small>本局总兵力 ${s.total??2000}人</small>`:''}</div>`+(Object.entries(s.units).map(([id,u])=>`<button class="roster-row" data-unit="${id}"><span class="roster-seal">${u.name==='甲队'?'甲':id}</span><span class="roster-detail"><strong>${u.name||'第'+id+'队'} <small>${u.men}人</small></strong><span>${u.target?names[u.target]:'接应营'} · ${esc(u.status)}</span></span></button>`).join('')||'<p class="unit-status">尚未派遣</p>'):'<p>正在读取军情……</p>';
  $('fu-status').hidden=false;$('fu-network').textContent=client.error||(client.busy?'正等回执……':s?.ended?resultText():s?'':'尚未建立联络');$('fu-status').classList.toggle('has-error',!!client.error);$('fu-retry').hidden=!client.pending||client.busy;$<HTMLButtonElement>('fu-refresh').disabled=client.busy;
@@ -169,8 +179,22 @@ document.addEventListener('click',e=>{const b=(e.target as Element).closest<HTML
   return;
  }
  if(b.dataset.unit){if(needsFirstContact())return;ui.mode='dispatch';ui.address.unit=b.dataset.unit;ui.address.target='auto';ui.filter='current';drawer=false;preview=null;feedback('');save();render();draft().focus();return;}
+ if(b.dataset.planDraft){
+  if(!client.session)return;
+  ui.mode='dispatch';ui.address={unit:'auto',target:'ma'};ui.filter='current';save();render();
+  if(!draft().value.trim())fill(b.dataset.planDraft);else draft().focus();
+  return;
+ }
  if(b.dataset.suggestion){fill(b.dataset.suggestion);return;}
  switch(b.id){
+ case 'dispatch-from-letter':{
+  const s=client.session;if(!s?.lastReport||s.ended)break;
+  localStorage.setItem('yiling-round-report-'+s.scenarioId,String(s.lastReport.round));
+  $<HTMLDialogElement>('round-report').close();
+  ui.mode='dispatch';ui.filter='current';preview=null;estimate=null;
+  if(!ui.drafts[key()]?.trim())ui.address={unit:'auto',target:s.fronts.ma.status==='holding'?'ma':'auto'};
+  feedback('');save();render();renderLogs(true);draft().focus();break;
+ }
  case 'mode-toggle':ui.mode=ui.mode==='front'?'dispatch':'front';ui.filter='current';preview=null;feedback('');save();render();renderLogs(true);break;
  case 'send':if(ui.mode==='front'){if(!draft().value.trim()){feedback('请写下想问的话。');break;}void run(()=>guidedAct('chat',{front:ui.front,text:draft().value.trim()}),true);}else if(preview){const batch=preview;void run(()=>guidedAct('orders',{orders:batch}),true);}else{void quoteOrders();}break;
  case 'suggest':case 'edit-order':if(!client.busy){preview=null;render();draft().focus();}break;

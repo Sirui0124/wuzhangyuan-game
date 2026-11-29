@@ -28,7 +28,7 @@ Electron 与 electron-builder 使用 packaging/windows/package-lock.json 固定�
 
 ## 构建
 
-2026-11-18本次及后续默认玩家包只包含第一章、第四章。第二章、第三章和其他未开放章节仅从分发副本排除，本地源码与素材不删除；须经用户明确要求才重新加入。`release-profile.mjs` 在独立暂存副本配置章节、清理独立剧情与入口、筛选实际引用素材，再遍历运行依赖；共享兼容代码保留。普通本地网页构建仍包含完整工程。
+2026-11-29 玩家包开放第一章五丈原、第二章马谡街亭、第四章夷陵，第三章留空。李严祁山旧版保存在 codex/deprecated-liyan-qishan 分支。`release-profile.mjs` 在独立暂存副本配置章节、清理独立剧情与入口、筛选实际引用素材，再遍历运行依赖；共享兼容代码保留。普通本地网页构建仍包含完整工程。
 
 排除清单与节省字节记录在载荷manifest的optimization中。第一章剧情内直接引用的影片与字幕也必须保留。Windows使用normal无损压缩，不降低素材画质；Mac从校验过的官方运行时提取bin/node和LICENSE，不打包npm、头文件和开发手册。构建后运行 `node --test GameStarter/packaging/windows/stage-payload.test.mjs GameStarter/packaging/windows/release-profile.test.mjs` 验证剪裁不影响原文件和必要依赖。
 
@@ -50,7 +50,7 @@ Windows 将 win-unpacked 复制到 `%LOCALAPPDATA%/WuzhangyuanReleaseTests/标�
 node GameStarter/packaging/windows/test-installed.mjs "独立目录/Wuzhangyuan.exe" --release-output=outputs/windows-release-标签 --unpacked-probe --skip-captures --current-access
 ```
 
-`--current-access` 对应当前仅第一章和第四章开放的状态，验证其他章节保持关闭，不为测试改游戏规则。以后开放章节时同步维护测试。此检查验证程序实启、视频、设置、独立存档、重启恢复及服务退出；不等于 NSIS 安装、升级和卸载验证。需要完整安装验收时，在隔离的 Windows 测试账户安装 EXE，再移除 `--unpacked-probe` 指向该次 app 安装目录执行，并实际验证升级与卸载。
+`--current-access` 对应当前第一、二、四章开放的状态，验证其他章节保持关闭，不为测试改游戏规则。以后开放章节时同步维护测试。此检查验证程序实启、视频、设置、独立存档、重启恢复及服务退出；不等于 NSIS 安装、升级和卸载验证。需要完整安装验收时，在隔离的 Windows 测试账户安装 EXE，再移除 `--unpacked-probe` 指向该次 app 安装目录执行，并实际验证升级与卸载。
 
 Mac 解压后，在终端执行 `bash ` 加启动脚本路径（可以将“启动游戏.command”拖入终端）。包内运行时按芯片选择，无需安装 Node/npm。浏览器打开 `http://127.0.0.1:18812/`；终端保持运行，Ctrl+C 退出。后端数据位于 `~/Library/Application Support/WuzhangyuanWeb`，普通章节进度在浏览器。升级保留此目录和浏览器数据。
 
@@ -62,7 +62,7 @@ node tools/release/test-web.mjs outputs/mac-web-标签/validation
 
 这只代表 Windows Chrome 验证。Mac 芯片运行时执行、Safari、权限/Gatekeeper 和终端退出行为须在 Mac 实机另验，不从 Windows 结果推断通过。不要把本机测试数据放入已完成的分发包。
 
-每次发布另运行 `node tools/release/verify-default-settings.mjs "Windows独立目录/Wuzhangyuan.exe" "Mac解包目录"`。此检查用隔离用户目录验证两个产物的默认网址、模型、初始空密钥，以及只填写测试密钥即可保存并重新读取；不调用真实模型。不要以旧版测试替代新产物验证。`test-web.mjs` 另核对仅第一章、第四章配置、排除章节404、剧情内嵌影片引用，以及第四章正式入口和旧军令链接均进入最新八路八轮的后端会话；确认旧九路API不在正式服务、九路后端及页面不进入发布包。
+每次发布另运行 `node tools/release/verify-default-settings.mjs "Windows独立目录/Wuzhangyuan.exe" "Mac解包目录"`。此检查用隔离用户目录验证两个产物的默认网址、模型、初始空密钥，以及只填写测试密钥即可保存并重新读取；不调用真实模型。不要以旧版测试替代新产物验证。`test-web.mjs` 另核对第一、二、四章配置、排除章节404、剧情内嵌影片引用，以及第四章正式入口和旧军令链接均进入最新八路八轮的后端会话；确认旧九路API不在正式服务、九路后端及页面不进入发布包。
 
 ## 提交与发布
 

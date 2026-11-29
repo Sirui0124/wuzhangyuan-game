@@ -33,7 +33,8 @@ async function resumeFormerCommand() {
         if ([404, 409].includes((error as {status: number}).status)) return;
         throw error;
     }
-    if (!isCurrentCommand(session, prior) || localStorage.getItem(YILING_CAMPAIGN_KEY) || commandId(localStorage, previousKey) !== prior) return;
+    if (!isCurrentCommand(session, prior) || localStorage.getItem(YILING_CAMPAIGN_KEY)
+        || localStorage.getItem(YILING_CAMPAIGN_KEY + ':new-game') || commandId(localStorage, previousKey) !== prior) return;
     for (const suffix of ['-ui', ...Object.keys(session.fronts).map(front => `-visited-${prior}-${front}`)]) {
         const value = localStorage.getItem(previousKey + suffix);
         if (value !== null) localStorage.setItem(YILING_CAMPAIGN_KEY + suffix, value);
@@ -58,6 +59,7 @@ async function mountChapter() {
     async function syncResult(id: string) {
         if (!id || commandId(localStorage) !== id) return;
         const session = await loadCommand(id);
+        if (commandId(localStorage) !== id) return;
         if (commandId(localStorage) !== id) return;
         if (!isCurrentCommand(session, id)) throw new Error('无法核对本局八路军报，请重新读取。');
         const rawLedger = localStorage.getItem(RESULT_KEY);

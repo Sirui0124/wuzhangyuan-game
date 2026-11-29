@@ -100,10 +100,10 @@ try{
  });
  await reading.waitFor();
  await frame.evaluate(()=>delete document.fullscreenEnabled);
- await page.route('**/CH04-shamoke-v4-20261119.mp4',route=>route.abort());
+ await page.route('**/CH04-shamoke-v4.3-20261122.mp4',route=>route.abort());
  await frame.locator('#story-replay').click();
  await reading.waitFor();
- await page.unroute('**/CH04-shamoke-v4-20261119.mp4');
+ await page.unroute('**/CH04-shamoke-v4.3-20261122.mp4');
  await frame.locator('#story-talk').click();
  await frame.locator('#contacts [data-front=sha]').waitFor();
  const initialId=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).id,saveKey);

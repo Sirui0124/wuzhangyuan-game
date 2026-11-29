@@ -32,7 +32,7 @@ const root = document.querySelector<HTMLElement>('#game-root')!;
 for (const href of ['/chapter-three.css', '/evidence-material.css']) {
     const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = href; document.head.append(style);
 }
-async function read<T>(url: string): Promise<T> { const r = await fetch(url); if (!r.ok) throw new Error('第三章内容未载入，请刷新重试。'); return r.json(); }
+async function read<T>(url: string): Promise<T> { const r = await fetch(url); if (!r.ok) throw new Error('第二章内容未载入，请刷新重试。'); return r.json(); }
 async function start() {
     const [story, media] = await Promise.all([read<JietingStory>('/story/chapter-three.story.json'), read<Media>('/media/manifest.json')]);
     const url = new URL(location.href), playtest = url.searchParams.get('playtest') ?? '';
@@ -106,7 +106,7 @@ async function start() {
     }
     function saveHTML() {
         return savePanelHTML([1, 2, 3].map(i => {
-            const slotKey = `${key}:slot:${i}`, raw = localStorage.getItem(slotKey); let summary = '第三章 · 街亭', savedAt: number | undefined;
+            const slotKey = `${key}:slot:${i}`, raw = localStorage.getItem(slotKey); let summary = '第二章 · 街亭', savedAt: number | undefined;
             try { const v = JSON.parse(raw ?? 'null'); const n = story.nodes.find(n => n.id === v?.node); if (n) summary += ' · ' + n.text.slice(0, 45); savedAt = v?.savedAt; } catch { summary = '这份存档暂不可读'; }
             return { key: slotKey, manualIndex: String(i), exists: !!raw, summary, savedAt, overwrite: ui.slotOverwrite === String(i) };
         })) + `<p role="status">${esc(ui.storageWarning || ui.notice)}</p>`;
@@ -192,7 +192,7 @@ async function start() {
         if (ui.overlay === 'settings') root.insertAdjacentHTML('beforeend', frameModal('设置', settings.settingsHTML(), 'settings'));
         if (ui.overlay === 'situation') root.insertAdjacentHTML('beforeend', frameModal('眼下的军情', `<section class="jieting-situation"><dl><dt>山上</dt><dd>${session.above.toLocaleString()}人</dd><dt>山下已到营</dt><dd>${session.below.toLocaleString()}人</dd><dt>王平信任</dt><dd>${session.scores.w}</dd><dt>马谡信任</dt><dd>${session.scores.m}</dd><dt>严谨度</dt><dd>${session.scores.r}</dd></dl><p>只计算已经到营的兵。${session.below < 10000 ? '山下尚不足一万人，无力配合诱敌。' : '山下已有一万人以上，可以商议诱敌。'}</p></section>`, 'history'));
         if (ui.overlay === 'onward') root.insertAdjacentHTML('beforeend', chapterOnwardHTML('jieting', session.state.ending ?? ''));
-        if (ui.overlay === 'restart') root.insertAdjacentHTML('beforeend', frameModal('重玩第三章', '<p>从开头重新开始，当前进度会备份，手动存档保留。</p><button class="folio-button" data-action="restart-confirm">确认重玩</button>', 'new'));
+        if (ui.overlay === 'restart') root.insertAdjacentHTML('beforeend', frameModal('重玩第二章', '<p>从开头重新开始，当前进度会备份，手动存档保留。</p><button class="folio-button" data-action="restart-confirm">确认重玩</button>', 'new'));
         people.sync({ ...chapterThreeCharacters(session), visible: !ui.overlay });
         if (expression && !ui.overlay && !request) void askOpeningQuestion();
     }
@@ -258,4 +258,4 @@ async function start() {
     window.addEventListener('pagehide', () => { cancel(); people.dispose();  persist(); });
     persist(); render(); 
 }
-void start().catch(e => { root.innerHTML = `<main class="game-scene"><section class="dialogue-box"><p>${esc(e instanceof Error ? e.message : '第三章未能载入。')}</p><a href="/">返回开始页</a></section></main>`; });
+void start().catch(e => { root.innerHTML = `<main class="game-scene"><section class="dialogue-box"><p>${esc(e instanceof Error ? e.message : '第二章未能载入。')}</p><a href="/">返回开始页</a></section></main>`; });

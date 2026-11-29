@@ -17,7 +17,9 @@ for(const commit of localCommits){
 }
 if(run('gh',['repo','view',repo,'--json','visibility','--jq','.visibility'],true)!=='PUBLIC')throw Error('Expected user-authorized public repository');
 const sha=run('git',['rev-parse','HEAD'],true);
-const artifacts=[windows,mac].flatMap(dir=>JSON.parse(readFileSync(resolve(root,dir,'release-artifacts.json'),'utf8')).artifacts);
+const records=[windows,mac].map(dir=>JSON.parse(readFileSync(resolve(root,dir,'release-artifacts.json'),'utf8')));
+if(records.some(r=>r.privateTrial || r.artifacts.some(a=>basename(a.path).includes('private-trial'))))throw Error('Private trial installers contain a tester credential and cannot be published.');
+const artifacts=records.flatMap(r=>r.artifacts);
 if(artifacts.length!==2||!artifacts.some(a=>/^Wuzhangyuan-.*-win-x64-setup\.exe$/.test(basename(a.path)))||!artifacts.some(a=>/^Wuzhangyuan-.*-mac-web\.tar\.gz$/.test(basename(a.path))))throw Error('Only the Windows web installer and Mac local-web archive may be published; Unity artifacts stay local.');
 for(const a of artifacts){if(!existsSync(a.path))throw Error(`Missing ${a.path}`);if(createHash('sha256').update(readFileSync(a.path)).digest('hex')!==a.sha256)throw Error(`Hash mismatch: ${a.path}`);}
 const out=resolve(root,'outputs',`github-${tag}`);mkdirSync(out,{recursive:true});

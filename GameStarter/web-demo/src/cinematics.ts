@@ -1,6 +1,6 @@
 import { captureCinematicFrame, holdCinematicFrame, onCinematicFrame } from './cinematic-frame';
 import { watchCinematicMedia, type CinematicDiagnostic } from './cinematic-diagnostics';
-import { playbackRates, preferredPlaybackRate, savePlaybackRate } from './playback-preference';
+import { playbackPreference, preferredPlaybackRate, savePlaybackRate } from './playback-preference';
 import { FILM_AUDIO_EVENT, FILM_AUDIO_KEY, readFilmAudio, saveFilmAudio } from './film-audio';
 import { mountCinematicSubtitles } from './cinematic-subtitles';
 import { trackWatchedFilm } from './film-history';
@@ -9,7 +9,6 @@ export type Cinematics = { opening: Clip[]; execution: Clip[]; safe: Clip[]; sac
 type Active = { key: string; index: number; time: number; rate: number };
 type Progress = { version: string; completed: string[]; active: Active | null };
 const KEY = 'wuzhang-cinematics-v1';
-const rates: readonly number[] = playbackRates;
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const clock = (time: number) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
 /** Playback progress has no access to narrative state, evidence, actions, or AI. */
@@ -24,11 +23,13 @@ export class CinematicPlayer {
         this.progress = { version, completed: [], active: null };
         try {
             const p = JSON.parse(localStorage.getItem(this.storageKey) ?? 'null');
-            preferredPlaybackRate(p?.active?.rate);
+            preferredPlaybackRate(p?.active?.rate, p?.active?.key);
             if (p?.version === version && Array.isArray(p.completed) && p.completed.every((id: unknown) => typeof id === 'string')) {
                 this.progress.completed = p.completed;
                 const a = p.active;
-                if (a && typeof a.key === 'string' && Number.isInteger(a.index) && a.index >= 0 && Number.isFinite(a.time) && a.time >= 0 && rates.includes(a.rate)) this.progress.active = a;
+                if (a && typeof a.key === 'string' && Number.isInteger(a.index) && a.index >= 0 && Number.isFinite(a.time) && a.time >= 0 && (playbackPreference(a.key).rates.includes(a.rate) || a.rate === 1.3)) {
+                    this.progress.active = { ...a, rate: preferredPlaybackRate(undefined, a.key) };
+                }
             }
         } catch { /* Playback can continue even when storage is unavailable. */ }
     }
@@ -48,6 +49,10 @@ export class CinematicPlayer {
         this.dispose();
         this.progress.active = null;
         this.persist();
+    }
+    restartFilms() {
+        this.progress.completed = [];
+        this.resetPlayback();
     }
     forget(key: string) {
         if (!this.done(key)) return;
@@ -99,9 +104,11 @@ export class CinematicPlayer {
     }
     mount(host: HTMLElement, key: string, clips: Clip[], kind: string, finish: (skipped?: boolean) => void) {
         if (this.mounted?.key === key && this.mounted.index === this.progress.active?.index && this.mounted.host === host && this.mounted.video.isConnected) return;
-        if (this.progress.active?.key !== key) this.progress.active = { key, index: 0, time: 0, rate: preferredPlaybackRate() };
+        const rate = preferredPlaybackRate(undefined, key);
+        const rates = playbackPreference(key).rates;
+        if (this.progress.active?.key !== key) this.progress.active = { key, index: 0, time: 0, rate };
         const active = this.progress.active!;
-        active.rate = preferredPlaybackRate();
+        active.rate = rate;
         if (active.index >= clips.length) { active.index = 0; active.time = 0; }
         const resumeTime = active.time;
         const prepared = this.prepared?.src === clips[active.index]?.src ? this.prepared.video : null;
@@ -214,12 +221,12 @@ export class CinematicPlayer {
         for (const button of Array.from(host.querySelectorAll<HTMLButtonElement>('[data-cinema-rate]'))) button.addEventListener('click', e => {
             e.stopPropagation();
             const rate = Number(button.dataset.cinemaRate);
-            savePlaybackRate(rate); active.rate = rate;
+            savePlaybackRate(rate, key); active.rate = rate;
             video.defaultPlaybackRate = rate; video.playbackRate = rate;
             for (const b of Array.from(host.querySelectorAll<HTMLButtonElement>('[data-cinema-rate]'))) b.setAttribute('aria-pressed', String(b === button)); update();
         });
         seek.addEventListener('input', e => { e.stopPropagation(); if (Number.isFinite(video.duration)) video.currentTime = Math.min(video.duration, Math.max(0, Number(seek.value))); update(); });
-        const restore = () => { if (!current()) return; video.defaultPlaybackRate = video.playbackRate = preferredPlaybackRate(); if (resumeTime > 0) video.currentTime = Math.min(resumeTime, Math.max(0, video.duration - .05)); update(); };
+        const restore = () => { if (!current()) return; video.defaultPlaybackRate = video.playbackRate = active.rate; if (resumeTime > 0) video.currentTime = Math.min(resumeTime, Math.max(0, video.duration - .05)); update(); };
         video.addEventListener('loadedmetadata', restore);
         if (video.readyState >= 1) restore();
         video.addEventListener('timeupdate', update); video.addEventListener('play', update); video.addEventListener('pause', update);

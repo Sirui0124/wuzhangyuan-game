@@ -2,7 +2,7 @@
 const { app, BrowserWindow, Menu, dialog, shell, session, utilityProcess } = require('electron');
 const { resolve, join } = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { mkdirSync, writeFileSync, appendFileSync, existsSync } = require('node:fs');
+const { copyFileSync, constants, mkdirSync, writeFileSync, appendFileSync, existsSync } = require('node:fs');
 
 const option = name => process.argv.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const customData = option('user-data-dir');
@@ -31,6 +31,11 @@ function cleanBackendEnvironment() {
 
 async function startBackend() {
   mkdirSync(join(userData, 'settings'), { recursive: true });
+  const trialDefaults = join(process.resourcesPath, 'private-trial.ini');
+  if (app.isPackaged && existsSync(trialDefaults)) {
+    try { copyFileSync(trialDefaults, join(userData, 'settings', '.env'), constants.COPYFILE_EXCL); }
+    catch (error) { if (error.code !== 'EEXIST') throw error; }
+  }
   apiChild = utilityProcess.fork(join(__dirname, 'backend-child.cjs'), [join(payload, 'GameStarter/server/server.mjs')], {
     cwd: userData, env: cleanBackendEnvironment(), stdio: 'pipe', serviceName: 'Wuzhangyuan local game service',
   });

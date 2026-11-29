@@ -4,11 +4,13 @@
 
 日常工作用的 HTML 页面默认采用浅色、简约界面，方便阅读、编辑和审阅；有明确美术或展示风格要求时，再按具体要求设计。这一约定也写入了 [AGENTS.md](AGENTS.md)，后续新增或修改工作工具时沿用。（2026-10-30）
 
-TypeScript 桌面浏览器游戏，当前接入第一章五丈原、第二章祁山、第三章街亭、第四章夷陵、第五章荆州及第七章落凤坡。第四、第五章的剧情与玩法仍待用户试玩审核。第五章支持自定义追问，由 AI 理解问题并选择预设口供；第四章保留军营固定选择、地图问讯、两处说服与军令接应。历史Cocos工程不再扩展。UnityPort仅保留已完成的第一章小段试验，目前暂停。请复制或克隆整个工作区。
+TypeScript 桌面浏览器游戏，当前接入第一章五丈原、第二章马谡街亭、第三章空位、第四章夷陵、第五章荆州及第七章落凤坡。第四、第五章的剧情与玩法仍待用户试玩审核。第五章支持自定义追问，由 AI 理解问题并选择预设口供；第四章在军图上分批联络八路人马，限八轮下令接应。历史Cocos工程不再扩展。UnityPort已按2026-11-18后续授权恢复第一章、第四章移植测试，当前为Unity原生界面与本机规则服务组合；UI还原尚未完成。请复制或克隆整个工作区。
+
+李严祁山旧版已归档到 [codex/deprecated-liyan-qishan](https://github.com/Sirui0124/wuzhangyuan-game/tree/codex/deprecated-liyan-qishan)。街亭沿用原有网址和存档。第三章留空。
 
 ## Windows 与 Mac 网页交付
 
-2026-11-18用户决定暂停Unity移植，现有UnityPort仅保留历史试验。Windows交付可安装EXE；Mac交付含Apple Silicon及Intel运行时的本地网页版，用浏览器游玩。
+2026-11-18用户后续重新授权Unity独立移植测试，现有网页发布继续保留；参见[Unity测试工程](UnityPort/README.md)。Windows交付可安装EXE；Mac交付含Apple Silicon及Intel运行时的本地网页版，用浏览器游玩。
 
 根目录执行 `npm run build:delivery` 从同一份网页构建生成两个版本。完整打包、验证和GitHub Release发布步骤见 [固定发布流程](docs/migration/RELEASE-WINDOWS-MAC.md)。源码及设计进入Git，安装器与Mac分发包进入公开仓库的GitHub Release。
 
@@ -26,17 +28,16 @@ npm run open
 Windows 可直接双击 **启动游戏.cmd**，重复启动会复用后台服务。
 
 - [完整第一章](http://127.0.0.1:8812/)
-- [第三章街亭](http://127.0.0.1:8812/?chapter=jieting) · [连续进言直达](http://127.0.0.1:8812/?chapter=jieting&playtest=reinforcement) · [五次进言与分兵规则](docs/design/CHAPTER-THREE-PERSUASION-20261027.md) · [解锁条件](docs/design/CHAPTER-THREE-UNLOCKS-20261026.md)
-- [第四章夷陵](http://127.0.0.1:8812/?chapter=yiling)：使用九路、六轮的多路营救版本。舆图支持直接抢先体验，进度与结果保留；通关街亭后衔接荆州，其他章节仍按顺序解锁。旧接应故事已删除，旧链接统一进入多路营救；本机历史存档保留。
-- [第四章前线军令（三路试玩）](http://127.0.0.1:8812/?chapter=yiling&playtest=command)：甲队500人＋预备兵2000人，百人新编、最多5队、战损与归营；地图小字危机度与部队故事图文、底部聊天和传令、右侧军情、傅肜真实AI。独立存档，三路结果不替代九路正式结算。已接入，待用户试玩审核；见[实施与平衡记录](docs/design/chapter-four-ai-library-20261117/兵力池接入与平衡验证-20261117.md)。（2026-11-17）
-- [第五章荆州](http://127.0.0.1:8812/?chapter=jingzhou)：主线通关街亭且第四章完整结算后开放，夷陵抢先体验的结果可沿用。六份军报、每人最多三次追问、两个待命位；逐份判断真假，按判断正确数进入关羽结局，不再另选三人或随机抽签。支持自由追问和无 AI 固定问题。正式进度与 `playtest=reports` 分开。
-- [第七章庞统](http://127.0.0.1:8812/?chapter=luofengpo)：六处调查选择、四条完整结局；正式流程在第五章结束后开放，四个结局收进完整游戏成就卡册。可通过[独立试玩入口](http://127.0.0.1:8812/?chapter=luofengpo&playtest=pangtong)直接审阅，不写正式通关或卡册。此前经历影响对白，不锁死结局。独立夷陵营救可在结局页明确采用本轮结果。详见 [第七章接入说明](docs/design/CHAPTER-SEVEN-INTEGRATION-20261028.md)，剧情与美术待用户审阅。
+- [第二章马谡街亭](http://127.0.0.1:8812/?chapter=jieting) · [连续进言直达](http://127.0.0.1:8812/?chapter=jieting&playtest=reinforcement) · [五次进言与分兵规则](docs/design/CHAPTER-THREE-PERSUASION-20261027.md) · [解锁条件](docs/design/CHAPTER-THREE-UNLOCKS-20261026.md)
+- [第四章夷陵 · 八路营救](http://127.0.0.1:8812/?chapter=yiling)。开场点军旗联络前线。开局2500人，八轮十六个时辰，第3轮和第5轮陆续收到其余五路求援。八路全部脱险即提前结算。舆图和原有第四章试玩链接共用本轮进度。见[军图与规则](demos/yiling-ui-prototype-v1/README.md)。
+- [第五章荆州](http://127.0.0.1:8812/?chapter=jingzhou)：此章源码在本地保留，当前发行范围为第一、二、四章。六份军报、每人最多三次追问、两个待命位；逐份判断真假，按判断正确数进入关羽结局，不再另选三人或随机抽签。支持自由追问和无 AI 固定问题。正式进度与 `playtest=reports` 分开。
+- [第七章庞统](http://127.0.0.1:8812/?chapter=luofengpo)：六处调查选择、四条完整结局；正式流程在第五章结束后开放，四个结局收进完整游戏成就卡册。可通过[独立试玩入口](http://127.0.0.1:8812/?chapter=luofengpo&playtest=pangtong)直接审阅，不写正式通关或卡册。此前经历影响对白，不锁死结局。详见 [第七章接入说明](docs/design/CHAPTER-SEVEN-INTEGRATION-20261028.md)，剧情与美术待用户审阅。
 - [本地入口与版本状态](http://127.0.0.1:8812/local/)
 - [片场工作台](http://127.0.0.1:8926/)：双击 **启动片场.cmd**，首页每段视频旁留有评论框，输入后自动保存到本机。台本、版本对照和军营3D参考保留在页底的旧版入口。详见[使用说明](tools/film-studio/README.md)。
 
 `npm start` 在终端运行同一服务；`npm run stop` 关闭本工程后台服务。本地修改会触发构建，成功后提示玩家手动刷新；失败保留上一可玩版。使用同一浏览器和 `127.0.0.1:8812` 保持存档，详见[本地访问架构](docs/design/LOCAL-GAME-ACCESS.md)。
 
-AI 代理自动启动或复用，监听本机 8787。首次配置使用 `GameStarter/server/.env.example` 创建本机 `.env`，或在游戏设置填写密钥。未配置或服务不可用时进入无 AI 模式；补好配置后可恢复 AI。实时配音可在设置中关闭。配置不进入 Git。
+AI 代理自动启动或复用，监听本机 8787。首次配置使用 `GameStarter/server/.env.example` 创建本机 `.env`，或在游戏设置填写密钥。未配置或服务不可用时进入无 AI 模式；补好配置后可恢复 AI。2026-11-18按用户要求移除实时配音，文字交谈与影片原声、字幕保留。配置不进入 Git。
 
 当前保留 AI 与无 AI 两种运行模式；旧存档中的退役模块字段不再进入章节状态，原始记录仍按恢复规则保护。
 

@@ -23,7 +23,7 @@ async function sourceSignature() {
     'tools/video/media.mjs', 'tools/video/subtitles.mjs', 'tools/video/vtt.mjs', 'video/subtitles/catalog.json', 'video/subtitles/empty-tracks.json',
     'demos/yiling-ui-prototype-v1/src', 'demos/yiling-ui-prototype-v1/public', 'demos/yiling-ui-prototype-v1/build.mjs', 'demos/yiling-ui-prototype-v1/publish.mjs',
     'GameStarter/scripts/run-tsc.mjs', 'GameStarter/scripts/chapter-access-manifest.mjs', 'GameStarter/assets/scripts/narrative', 'GameStarter/assets/scripts/GameApi.ts',
-    'content/schema', 'content/chapters/wuzhang', 'content/chapters/grain', 'content/chapters/jieting', 'content/chapters/yiling', 'content/chapters/jingzhou', 'content/chapters/luofengpo', 'video/current',
+    'content/schema', 'content/chapters/wuzhang', 'content/chapters/jieting', 'content/chapters/yiling', 'content/chapters/jingzhou', 'content/chapters/luofengpo', 'video/current',
   ];
   try {
     const visuals = JSON.parse(await readFile(resolve(root, 'GameStarter/web-demo/visual-assets.json'), 'utf8'));

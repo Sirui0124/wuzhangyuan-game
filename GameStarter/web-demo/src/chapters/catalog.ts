@@ -5,9 +5,9 @@ export const chapterOne = {
     story: { script: '/story/chapter-one.script.json', flow: '/story/chapter-one.flow.json', manifest: '/story/session-manifest.json' },
 } as const;
 
-export const grainPreview = {
-    id: 'grain', title: '北伐粮运危机', mapTitle: '祁山', summary: '下一次时光倒流',
-    availability: 'preview', x: 37, y: 58, narrowX: 54, narrowY: 68,
+export const thirdChapterSlot = {
+    id: 'chapter-three', title: '第三章', mapTitle: '', summary: '',
+    availability: 'reserved', x: 68, y: 44, narrowX: 10, narrowY: 53,
 } as const;
 
 export const lockedMapChapters = [] as const;
@@ -17,8 +17,8 @@ export const pangtongChapter = {
 } as const;
 
 export const jietingChapter = {
-    id: 'jieting', title: '街亭', mapTitle: '街亭', summary: '一条退路，两人的胜仗',
-    availability: 'playable', x: 68, y: 44, narrowX: 10, narrowY: 53,
+    id: 'jieting', title: '马谡街亭', mapTitle: '马谡街亭', summary: '一条退路，两人的胜仗',
+    availability: 'playable', x: 37, y: 58, narrowX: 54, narrowY: 68,
 } as const;
 
 export const yilingChapter = {
@@ -30,4 +30,4 @@ export const jingzhouChapter = {
     id: 'jingzhou', title: '荆州', mapTitle: '荆州', summary: '问清军报，辨明真假',
     availability: 'playable', x: 39, y: 26, narrowX: 9, narrowY: 22,
 } as const;
-export const chapterCatalog = [chapterOne, grainPreview, jietingChapter, yilingChapter, jingzhouChapter, pangtongChapter];
+export const chapterCatalog = [chapterOne, jietingChapter, thirdChapterSlot, yilingChapter, jingzhouChapter, pangtongChapter];

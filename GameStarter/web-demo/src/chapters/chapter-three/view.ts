@@ -22,7 +22,7 @@ export function jietingView(s: JietingSession, media: Media, v: JietingViewState
     const base = `<div class="scene-image" style="background-image:url('${esc(background)}')"></div><div class="scene-shade"></div>`;
     if (n.kind === 'ending') {
         const ending = s.story.endings.find(e => e.id === n.ending)!;
-        return `<main class="chapter-ending jieting-ending ${ending.success ? 'jieting-success' : 'death-ending'}"><div class="ending-background" style="background-image:url('${esc(background)}')"></div>${hud}<section class="ending-copy"><span class="ending-kicker">第三章 · ${ending.success ? '成功结局' : '失败结局'}</span><h1>${esc(ending.title)}</h1><p>${esc(ending.description)}</p><div>${ending.success ? btn('onward', '继续前行 →', 'ending-primary') : btn('retry', '回到这次抉择前 ↶', 'ending-primary')}${btn('records', '回看这一程')}</div></section><footer>${btn('menu', '返回开始页')}${btn('restart', '重玩第三章')}</footer></main>`;
+        return `<main class="chapter-ending jieting-ending ${ending.success ? 'jieting-success' : 'death-ending'}"><div class="ending-background" style="background-image:url('${esc(background)}')"></div>${hud}<section class="ending-copy"><span class="ending-kicker">第二章 · ${ending.success ? '成功结局' : '失败结局'}</span><h1>${esc(ending.title)}</h1><p>${esc(ending.description)}</p><div>${ending.success ? btn('onward', '继续前行 →', 'ending-primary') : btn('retry', '回到这次抉择前 ↶', 'ending-primary')}${btn('records', '回看这一程')}</div></section><footer>${btn('menu', '返回开始页')}${btn('restart', '重玩第二章')}</footer></main>`;
     }
     if (expression && v.online) return jietingExpression(s, v, hud, background);
     const choice = !feedback && (n.kind === 'choice' || expression);

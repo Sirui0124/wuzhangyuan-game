@@ -14,7 +14,12 @@ const HISTORY: Record<Front, string> = {
     huang: '黄权统率江北部队防备魏军。刘备在江南兵败，黄权的退路被吴军切断，后来率部降魏。',
 };
 
-const OPENING: Partial<Record<Front, string>> = {
+const OPENING: Record<Front, string> = {
+    camp: '张南领前队从旧营寻路撤退，冯习留下收拢跟不上的伤兵。',
+    fu: '傅肜在山口断后，部下已尽数战死。吴将声称刘备已死，傅肜仍不肯降。',
+    cheng: '程畿乘船向上游撤退。吴船追上来，他持戟迎战，已被围在江上。',
+    du: '杜路、刘宁被围，粮食将尽，伤兵难行。逃出的士卒报信说，营外还有一条窄道。',
+    huang: '吴军截断归路。黄权派人过江求船，让部众分批渡江，自己留在北岸掩护。',
     sha: '营火烧起时，沙摩柯与部众失散。回神后，他认出营口的小卒，随即骑马出营寻人。谷道里还有谁、在哪里会合，都要等前线核实。',
     ma: '马良带随员在外联络，撤军的消息还未送到。驿卒认得他们走过的路，营中还在等一行人的下落。',
     wang: '王甫一行在向秭归撤退时失去联络。亲随认得队伍的标记，沿路还有落后的伤员等待接应。',
@@ -23,9 +28,9 @@ const OPENING: Partial<Record<Front, string>> = {
 type FrontFilm = { src: string; title: string; subtitles?: string };
 const FRONT_FILMS: Partial<Record<Front, FrontFilm>> = {
     sha: {
-        src: '/video/current/CH04-shamoke-v4-20261119.mp4',
+        src: '/video/current/CH04-shamoke-v4.3-20261122.mp4',
         title: '沙摩柯 · 火夜寻人',
-        subtitles: '/video/subtitles/CH04-shamoke-v4-20261119.vtt',
+        subtitles: '/video/subtitles/CH04-shamoke-v4.3-20261122.vtt',
     },
 };
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -61,11 +66,25 @@ export function conditionDetail(stage: RouteStage){
     const chance=p===0?'0%':p===1?'100%':percent===0?'不足1%':percent===100?'超过99%':'约'+percent+'%';
     return condition+' · 当前单轮脱险率'+chance;
 }
-export function routeBrief(front:Front,session:Session){
+function routeNeed(front:Front,session:Session){
     const route=session.fronts[front],d=route.deployment;
     if(session.ended||route.status!=='holding'||!d)return '';
     const needs:Partial<Record<Front,string>>={camp:'后队伤员须有人掩护。',ma:'护送队可随驿卒直接找人。',wang:'护送队可随亲随直接辨认王甫。',sha:'护送队可沿谷道边找边接人。',fu:'核实刘备消息有助劝撤，也可直接派队护送、掩护。',du:'护送队到位即可接应突围。',cheng:'护送队到江上即可接人。',huang:'护送队到渡口即可接应两岸。'};
-    return (needs[front]||'')+' 在岗／参考兵力：护送 '+d.escort+'／'+d.escortReference+'，掩护 '+d.cover+'／'+d.coverReference+'。参考兵力有助压低危机。';
+    if(session.fieldStory&&front==='ma'){
+        needs.ma=route.located?'撤令已送到，马良和随员的去向分别等候回报。':'驿卒认得旧路。探路的人能替他送撤令，护送队也能跟他去接人。';
+    }
+    if(session.fieldStory&&front==='camp')needs.camp='前后两队可分别接应，后队伤兵须有人掩护。';
+    if(session.fieldStory&&front==='camp'&&route.stages?.some(st=>st.id==='front'&&st.status==='home')&&route.stages.some(st=>st.id==='rear'&&st.status==='holding')){
+        const delivered=session.fieldStory.notes.some(n=>n.key==='front_word_received');
+        needs.camp=delivered?'前队平安的口信已到冯习手里。后队伤员仍须掩护。':'张南已在营里，冯习还守着伤员。后队仍须掩护。';
+    }
+    return needs[front] || '';
+}
+export function routeBrief(front:Front,session:Session){
+    const need = routeNeed(front, session);
+    const d = session.fronts[front].deployment;
+    if (!need || !d) return '';
+    return need+' 在岗／参考兵力：护送 '+d.escort+'／'+d.escortReference+'，掩护 '+d.cover+'／'+d.coverReference+'。参考兵力有助压低危机。';
 }
 function currentIntelligence(front: Front, session: Session) {
     const route = session.fronts[front];
@@ -99,7 +118,7 @@ function showReading(focus = false) {
     stopFilm();
     $('story-reading').hidden = false;
     dialog.scrollTop = 0;
-    if (focus) $('story-history-heading').focus();
+    if (focus) $('story-opening-heading').focus();
 }
 
 export function playStoryFilm() {
@@ -110,6 +129,13 @@ export function playStoryFilm() {
     dialog.classList.add('playing-film');
     filmHost.hidden = false;
     const video = document.createElement('video');
+    let rate = 1.25;
+    try {
+        const saved = Number(localStorage.getItem('wuzhang-playback-rate-v1'));
+        if ([1, 1.25, 1.5, 2].includes(saved)) rate = saved;
+    } catch { /* Use the default if storage is unavailable. */ }
+    video.defaultPlaybackRate = rate;
+    video.playbackRate = rate;
     video.controls = true;
     video.playsInline = true;
     video.setAttribute('aria-label', film.title);
@@ -155,9 +181,34 @@ export function openFrontStory(front: Front, session: Session, firstVisit: boole
     $('story-history').textContent = HISTORY[front];
     $('story-text').textContent = oldSha
         ? '沙摩柯的部众散在东沟和西沟。东沟还有人能走，西沟的伤兵需用担架。沙摩柯仍在等伤兵撤出。'
-        : OPENING[front] ?? story.before;
-    const groups=session.fronts[front].stages||[];
-    $('story-current').textContent = [currentIntelligence(front, session),routeBrief(front,session),...groups.map(g=>batchName(front,g,session.routeInfo?.sha?.searchVerified)+' · '+(session.ended&&g.status==='holding'?'尚未脱险':conditionDetail(g)))].filter(Boolean).join('\n');
+        : OPENING[front];
+    const route = session.fronts[front];
+    const groups = route.stages || [];
+    const intel = currentIntelligence(front, session);
+    $('story-intel').textContent = groups.length && intel === '仍待接应。' ? '' : intel;
+    const rows = groups.map(group => {
+        const row = document.createElement('div');
+        const name = document.createElement('dt');
+        name.textContent = batchName(front, group, session.routeInfo?.sha?.searchVerified);
+        const state = document.createElement('dd');
+        state.textContent = session.ended && group.status === 'holding' ? '尚未脱险' : conditionDetail(group);
+        row.append(name, state);
+        return row;
+    });
+    $('story-groups').replaceChildren(...rows);
+    const need = routeNeed(front, session);
+    $('story-need').textContent = need;
+    const d = route.deployment;
+    const strength = $('story-strength');
+    strength.replaceChildren();
+    if (need && d) {
+        for (const value of ['在岗 / 参考兵力', `护送 ${d.escort} / ${d.escortReference}`, `掩护 ${d.cover} / ${d.coverReference}`]) {
+            const label = document.createElement('span');
+            label.textContent = value;
+            strength.append(label);
+        }
+    }
+    $<HTMLDetailsElement>('story-background').open = false;
     $('story-replay').hidden = !film;
     dialog.showModal();
     if (film && firstVisit) playStoryFilm();

@@ -59,7 +59,6 @@ test('asynchronous rendering waits for Chinese composition and coalesces pending
 });
 
 import { projectDecision, acceptsChoice } from '../web-demo/.build/GameStarter/web-demo/src/narrative/presentation.js';
-import { GrainSession } from '../web-demo/.build/GameStarter/web-demo/src/chapters/chapter-two/session.js';
 import { JietingSession } from '../web-demo/.build/GameStarter/web-demo/src/chapters/chapter-three/session.js';
 
 test('shared projection strips executable fields and rejects a prior node even when option IDs repeat', () => {
@@ -74,20 +73,6 @@ test('shared projection strips executable fields and rejects a prior node even w
     assert.equal(acceptsChoice(undefined, second.id, 'same'), false);
 });
 
-test('second chapter projects original choices and leaves scoring and branch execution in its runner', () => {
-    const story = { version: 'test', start: 'pick', nodes: [
-        { id: 'pick', kind: 'choice', speaker: '我', text: '选择', options: [{ id: 'yes', text: '答应', next: 'done', delta: [1, 0, 0] }] },
-        { id: 'done', kind: 'finish', speaker: '', text: '结束' },
-    ] };
-    const s = new GrainSession(story, undefined, undefined, false);
-    const before = JSON.stringify(s.state), decision = s.decision;
-    assert.equal(JSON.stringify(s.state), before);
-    assert.equal(s.advance('invented'), false);
-    assert.ok(acceptsChoice(decision, 'pick', 'yes'));
-    assert.equal(s.advance('yes'), true);
-    assert.equal(s.decision, undefined);
-    assert.deepEqual(s.state.chosen, ['yes']);
-});
 
 test('third chapter projection uses actual filtered options and never exposes route effects', () => {
     const story = json('../../content/chapters/jieting/chapter-three.story.json');
