@@ -62,8 +62,9 @@ export function createCharacterModule(options: { root: HTMLElement; portraits: R
                 else if (previous.join() !== unlocked.join()) content();
                 if (dialog.open) pausePlaying();
             }
-            root.querySelectorAll('[data-character-ui]').forEach(node => node.remove());
-            if (!progress.visible) { identity = ''; return; }
+            const tag = root.querySelector<HTMLElement>('.character-identity');
+            root.querySelectorAll('[data-character-ui]:not(.character-identity)').forEach(node => node.remove());
+            if (!progress.visible) { tag?.remove(); identity = ''; return; }
             const nav = root.querySelector('.game-hud nav');
             const launcher = `<button data-character-ui data-character-open aria-haspopup="dialog" class="character-launcher ${nav ? '' : 'character-floating'}">人物志</button>`;
             if (nav) nav.insertAdjacentHTML('afterbegin', launcher); else root.insertAdjacentHTML('beforeend', launcher);
@@ -73,7 +74,15 @@ export function createCharacterModule(options: { root: HTMLElement; portraits: R
             const filmVisible = !!root.querySelector('.cinema-screen,[data-story-film]');
             identity = progress.active === '' || filmVisible ? '' : progress.active && unlocked.includes(progress.active) ? progress.active : added.at(-1) ?? '';
             const person = profileById(identity);
-            if (person && !root.querySelector('.workspace-screen')) root.insertAdjacentHTML('beforeend', `<button data-character-ui data-character-open="${person.id}" class="character-identity" aria-label="查看${esc(person.name)}小传"><strong>${esc(person.name)}</strong><span>${esc(person.role)}</span></button>`);
+            if (!person || root.querySelector('.workspace-screen')) { tag?.remove(); return; }
+            if (tag?.dataset.characterOpen === person.id) return;
+            const button = tag ?? document.createElement('button');
+            button.className = 'character-identity';
+            button.dataset.characterUi = '';
+            button.dataset.characterOpen = person.id;
+            button.setAttribute('aria-label', '查看' + person.name + '小传');
+            button.innerHTML = `<strong>${esc(person.name)}</strong><span>${esc(person.role)}</span>`;
+            if (!tag) root.append(button);
         },
         dispose() { close(); lifetime.abort(); style.remove(); dialog.remove(); root.querySelectorAll('[data-character-ui]').forEach(node => node.remove()); },
     };

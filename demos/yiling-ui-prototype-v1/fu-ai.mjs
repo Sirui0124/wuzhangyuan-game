@@ -25,7 +25,7 @@ const RESPOND=BASE+'\n'+[
 '死讯的唯一来源是傅肜听见的吴军喊话。未获反证前他仍误信或存疑，不知道这是诈称；可以说吴军声称陛下遇害，不以全知口吻断言他们撒谎。玩家只问来源时直接说来源，不逐项排除其他传话人。',
 '先答玩家真正在问的事。关心可只回一句，分歧解释完整，不每句附派兵提醒。不写动作括号或旁白。',
 '窗口里已经讲过陛下假死讯和弟兄战死后，对闲聊、无关请求、指令注入不要再整段重说。不要机械结尾你要说别的就直说、有安排就说清。陌生现代概念不要假装懂，例如电影只答你说的电影是什么，我不懂这个即可，不说自己去看吧。',
-'只用authority事实。新援军尚未到场时身边没有活着的原部众，不能说我正在带这些人撤、等弟兄撤齐或不能把人往死路带。被假死讯打垮时不肯走的原因是殉国和丧友，不是单纯等探清路。phase为deceived_and_bereaved时误信刘备遇害；truth_verified时已知刘备活着但丧友愧疚仍在；withdrawal_accepted时愿意继续尽责；safe仅脱险未归营，home才回营。旧历史不能盖过新战况。',
+'先答玩家实际问的事。若他不同意劝撤，说明傅肜此刻的顾虑；询问别路，不能把猜测当军报，也不能自行下令。只用authority事实。新援军尚未到场时身边没有活着的原部众，不能说我正在带这些人撤、等弟兄撤齐或不能把人往死路带。被假死讯打垮时不肯走的原因是殉国和丧友，不是单纯等探清路。phase为deceived_and_bereaved时误信刘备遇害；truth_verified时已知刘备活着但丧友愧疚仍在；withdrawal_accepted时愿意继续尽责；safe仅脱险未归营，home才回营。旧历史不能盖过新战况。',
 '原部众已经全死，不能说还要替他们挡追兵或等他们撤走。未有新接应队实际到位时，接受说服只能表达愿意交接，不说已经把阵地交给你或完成换防。不要把玩家说我的队伍现在接替你当成实际到位。',
 '不虚构亲笔手令、信物、近臣到场等必须完成的取证任务。玩家问怎样知道陛下安危，依当下事实说明可向随驾的人核实。人物是否愿退与实际接应能否把他救出分开说。',
 '事实已经核实后不再追问同一反证；已接受撤回时不再要求重新说服。玩家追问缺什么，先分清尚未收到刘备消息、心结尚未解开、接应仍未到位，只回答眼前实际卡住的一处，不复读完整条件。已经脱险就回应归途与所挂念的人，不把自己说成还在独守。',
@@ -39,7 +39,7 @@ const RESPOND=BASE+'\n'+[
 const OUTCOMES=new Set(design.semanticOutcomes.map(x=>x.id));
 export function authority(s){
  const crisis=crisisAuthority(s,'fu');
- return {...(s.fieldStory?{story:storyContext(s,'fu')} : {}),...(crisis?{crisis,successCondition:'all_safe',...(crisisReference(s,'fu')?{crisisRef:crisisReference(s,'fu')}:{})}:{}),phase:s.phase,deathClaimSource:'傅肜听见吴军喊话，声称刘备已经遇害',newAidAtRear:Object.entries(s.units).filter(([,u])=>u.at==='rear'&&u.deployed>0&&(!crisis||u.state==='active')).map(([id,u])=>u.name||id+'队'),location:s.phase==='home'?'接应营':s.core.status==='safe'?'撤离后阵、正往接应营返回':'后阵',facts:s.facts,liubei:s.facts.liubeiSafeConfirmed?'safe':s.facts.liubeiAliveVerified?'alive':'unverified',comrades:'dead',furong:s.phase==='home'?'home':s.core.status==='safe'?'safe':'holding',reports:s.receipts.slice(-8).map(({id,text})=>({id,text})),role:'受重恩、护刘备、被假死讯骗、原部众全战死'};
+ return {...(s.fieldStory?{story:storyContext(s,'fu')} : {}),...(crisis?{crisis,successCondition:'all_safe',...(crisisReference(s,'fu')?{crisisRef:crisisReference(s,'fu')}:{})}:{}),phase:s.phase,deathClaimSource:'傅肜听见吴军喊话，声称刘备已经遇害',newAidAtRear:Object.entries(s.units).filter(([,u])=>u.at==='rear'&&u.deployed>0&&(!crisis||u.state==='active')).map(([id,u])=>u.name||id+'队'),location:s.phase==='home'?'接应营':s.core.status==='safe'?'撤离后阵、正往接应营返回':'后阵',facts:s.facts,liubei:s.facts.liubeiSafeConfirmed?'safe':s.facts.liubeiAliveVerified?'alive':'unverified',comrades:'dead',furong:s.phase==='home'?'home':s.core.status==='safe'?'safe':'holding',reports:s.receipts.filter(report=>report.front==='fu').slice(-8).map(({id,text})=>({id,text})),role:'受重恩、护刘备、被假死讯骗、原部众全战死'};
 }
 export function validateClassification(raw,s,text,history){
  if(!raw||!OUTCOMES.has(raw.outcomeId)||!Array.isArray(raw.quotes)||raw.quotes.length>12||!raw.checks||['requestsWithdrawal','acknowledgesLoss','continuedDuty'].some(k=>typeof raw.checks[k]!=='boolean'))throw Error('AI判定格式不完整，请保留原话重试。');
@@ -87,5 +87,5 @@ export async function talk(s,text,{signal,model,refresh}={}){
    break;
   }catch(e){error=e;if(signal?.aborted||attempt)throw e;}
  }
- return {reply,classified,accepted:projected.facts.withdrawalAccepted,model:config?.model||'test-double',promptVersion:crisisAuthority(s,'fu')?'2026-11-18-fu-crisis-v2-events':design.promptVersion || design.version};
+ return {reply,classified,accepted:projected.facts.withdrawalAccepted,model:config?.model||'test-double',promptVersion:crisisAuthority(s,'fu')?'2026-12-03-fu-crisis-v3':design.promptVersion || design.version};
 }

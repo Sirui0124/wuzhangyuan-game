@@ -19,7 +19,19 @@ if (retired || !hasPackagedChapter(chapter) || !chapterAccess(localStorage)[chap
     history.replaceState(null, '', `/?view=chapters&locked=${retired ? query.get('chapter') : chapter}`);
     chapter = 'wuzhang';
 }
-if (chapter === 'jieting') { await initializeRuntimeMode(); await import('./chapter-three'); }
+if (chapter === 'jieting') {
+    const mode = await initializeRuntimeMode();
+    if (query.get('scene') === 'camp') {
+        const frame = document.createElement('iframe');
+        frame.title = '街亭 · 山麓驻营';
+        const campQuery = new URLSearchParams({ mode });
+        if (query.has('playtest')) campQuery.set('playtest', '1');
+        if (query.has('legacy')) campQuery.set('legacy', query.get('legacy') === '4' ? '4' : '1');
+        frame.src = '/jieting-camp/index.html?' + campQuery;
+        frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
+        document.querySelector('#game-root')!.replaceChildren(frame);
+    } else await import('./chapter-three');
+}
 else if (chapter === 'yiling') {
     await import('./chapter-four-rescue');
 }

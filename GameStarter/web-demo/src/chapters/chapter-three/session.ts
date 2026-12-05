@@ -2,7 +2,7 @@ import { savedFields } from '../../session/saved-fields';
 import { projectDecision } from '../../narrative/presentation';
 import { indexStoryGraph } from '../../session/story-graph';
 import type { JietingEvaluationContext, JietingJudgment, JietingOpeningQuestion } from './ai-contracts';
-import { fallbackOpeningQuestion } from './opening-question';
+import { fallbackOpeningQuestion, renderOpeningStrength } from './opening-question';
 import type { JietingStory, JietingNode, JietingSave, JietingProgress, JietingCheckpoint, JietingMode, JietingCondition, JietingEffect, JietingRound, JietingOutcome, JietingRoundRecord } from './types';
 import { JIETING_INITIAL_BELOW, JIETING_TOTAL, clampScore, contextDigest, troopsForOutcome, reinforcementOutcome, withdrawalReady, lurePlanReady, lureEligible, earlyWithdrawalEligible, rearReceptionEligible, guardAssessment } from './rules';
 import { REINFORCEMENT_LIMIT, REINFORCEMENT_TARGET, argumentLedger, argumentSupported, argumentTopics, grantForJudgment, recordTopic, reinforcementGrant, troopWords } from './persuasion';
@@ -33,8 +33,8 @@ export class JietingSession {
     get current(): JietingNode {
         const raw = this.nodes.get(this.state.node)!;
         let text = raw.textVariants?.find(v => this.matches(v.when))?.text ?? raw.text;
-        if (raw.kind === 'open' && raw.phase === 'reinforcement') text = this.state.guidedQuestions?.[raw.id]?.question ?? fallbackOpeningQuestion(raw.round!, this.below, this.state.roundResults);
-        if (raw.id === 'JT-159' && this.state.roundResults[1]?.source === 'ai') text = '先前下来的兵已经照军令分派，王将军仍得看住正面和侧路。要从哪一处再抽人，都得把原先的差事交代好，不能空着。';
+        if (raw.kind === 'open' && raw.phase === 'reinforcement') text = renderOpeningStrength(this.state.guidedQuestions?.[raw.id]?.question, this.below, this.above) ?? fallbackOpeningQuestion(raw.round!, this.below, this.state.roundResults);
+        if (raw.id === 'JT-159' && this.state.roundResults[1]?.source === 'ai') text = '先前下来的兵各有差事。正面、侧路还得守。抽了哪处的人，得有人顶上。';
         const order = raw.effects?.find(e => e.type === 'round-order');
         if (order?.type === 'round-order') {
             const r = this.state.roundResults[order.round];
@@ -47,7 +47,48 @@ export class JietingSession {
         return { ...raw, text: text.replaceAll('{below}', this.below.toLocaleString('en-US')).replaceAll('{above}', this.above.toLocaleString('en-US')) };
     }
     get decision() { return (this.current.kind === 'choice' || this.current.kind === 'open') && !this.feedback ? projectDecision(this.current, this.options) : undefined; }
-    get options() { return (this.current.options ?? []).filter(o => !o.when || this.matches(o.when)).map(o => o.id === 'JT-O171' && this.state.roundResults[1]?.source === 'ai' ? { ...o, text: '领队已经报过，各处都照原令分了人，正面和侧路仍得守。另派人护水，就不必抽走已经有差事的队伍。' } : o); }
+    get options() { return this.optionsFor(this.current); }
+    private optionsFor(node: JietingNode) {
+        return (node.options ?? []).filter(o => {
+            if (o.id === 'lure-revise' && this.state.flags.lureMethod === 'fixed' && !this.gate('fixed-lure-eligible'))
+                return this.mode.aiEnabled && lureEligible(this.scores, this.below, 'discussion');
+            if (o.id === 'JT-O250' && this.state.visited.includes('JT-267') && !rearReceptionEligible(this.scores)) return false;
+            if (o.id === 'JT-O249' && this.state.visited.includes('JT-255') && !earlyWithdrawalEligible(this.scores)) return false;
+            return !o.when || this.matches(o.when);
+        }).map(o => o.id === 'JT-O171' && this.state.roundResults[1]?.source === 'ai' ? { ...o, text: '领队报过，各队都有差事，正面、侧路还得守。护水请另派人。' } : o);
+    }
+    get decisionSetback() {
+        const n = this.current.id, {w,m} = this.scores;
+        if (n === 'JT-LURE-RETRY' && this.state.flags.lureMethod === 'fixed' && !this.gate('fixed-lure-eligible')) {
+            if (this.below < 10000) return '山下实到的兵力还不足以接应这次行动。';
+            if (w < 4) return '此前的走访和传话还没让王平放心把接应交给你。';
+            if (m < 4) return '马谡还没有足够的理由把这次行动托给你。';
+            return '此前传过的军情还不够严谨，两位将军没有把握照这套计策交接。';
+        }
+        if (n === 'JT-LAST-TASK' && this.state.visited.includes('JT-267') && !rearReceptionEligible(this.scores))
+            return w < 4 ? '王平还不放心把后队另交给你接应。原令仍在，可以随队下山。' : '此前传过的军情还没核实到让王平敢另派一队。原令仍在，可以随队下山。';
+        if (n === 'JT-LAST-TASK' && this.state.visited.includes('JT-255') && !earlyWithdrawalEligible(this.scores))
+            return '马谡仍要留在后队。你可以按原令下山。';
+        return '';
+    }
+    private fixedReplyNode(continueFollowup: boolean) {
+        const n = this.current;
+        if (n.kind !== 'open' || this.state.pendingJudgment) return;
+        if (n.phase === 'reinforcement') {
+            const prefix = n.round === 2 && this.gate('water-protected') ? 'JT-R2-SAFE' : `JT-R${n.round}`;
+            const follow = continueFollowup && this.state.followupUsed[n.id] && this.nodes.get(prefix + '-FOLLOW');
+            return follow || this.nodes.get(prefix + '-FIXED');
+        }
+        return this.nodes.get(n.phase === 'withdrawal' ? 'JT-WITHDRAW-FIXED' : 'JT-LURE-METHOD');
+    }
+    get fixedReplyOptions() { const n = this.fixedReplyNode(true); return n ? this.optionsFor(n) : []; }
+    chooseFixedReply(id: string) {
+        const node = this.fixedReplyNode(true);
+        if (!node || !this.optionsFor(node).some(o => o.id === id)) return false;
+        this.state.draft = ''; this.state.selected = [];
+        this.go(node.id);
+        return this.advance(id);
+    }
     get clues() {
         return this.story.clues.filter(c => this.state.clueIds.includes(c.id)).map(c => ({ ...c,
             text: this.state.clueUpdates[c.id] ?? (c.id === 'JT-C10' ? `已经到营山下${this.below.toLocaleString('en-US')}人。${Object.values(this.state.roundResults).filter(r => r?.arrived && r.troops).map(r => `第${r!.round}次增派${r!.troops}人，${r!.tasks.map(t => t === 'road' ? '守路' : t === 'water' ? '护水' : '接应').join('、') || '按已经下达的军令部署'}。`).join('')}` : c.text),
@@ -83,9 +124,8 @@ export class JietingSession {
             if (this.current.id === 'JT-WITHDRAW-FIXED') { this.go('JT-OPEN-WITHDRAW'); return; }
         }
         if (this.current.kind !== 'open' || this.mode.aiEnabled || this.state.pendingJudgment) return;
-        const n = this.current;
-        const target = n.phase === 'reinforcement' ? n.round === 2 && this.gate('water-protected') ? 'JT-R2-SAFE-FIXED' : `JT-R${n.round}-FIXED` : n.phase === 'withdrawal' ? 'JT-WITHDRAW-FIXED' : 'JT-LURE-METHOD';
-        this.go(target);
+        const target = this.fixedReplyNode(false);
+        if (target) this.go(target.id);
     }
     getEvaluationContext(): JietingEvaluationContext {
         const n = this.current;

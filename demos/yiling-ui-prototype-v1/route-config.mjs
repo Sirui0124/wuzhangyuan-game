@@ -25,8 +25,8 @@ export function initEightRoutes(s){
 }
 export function unlockRoutes(s,receipt){
  if(!eight(s)||s.ended)return;
- const intros={ma:'驿卒送来消息：马良和联络人员尚未归队，他愿带接应队沿旧路去找。',cheng:'船工回报：程畿的船队落在后头，正受追击，需要水上接应。',du:'散兵带来消息：杜路、刘宁所部被围，粮食将尽，仍有窄道可接应。',wang:'亲随在退军中认出了王甫一行的标记，可以带接应队前往辨认。',huang:'江北使者抵营：黄权所部归路阻隔，盼落实两岸接应，分批渡江。'};
- for(const [id,r] of Object.entries(s.fronts))if(r.status==='locked'&&r.openAt<=s.round+1){r.status='holding';r.openedRound=s.round+1;receipt(s,intros[id],id);}
+ const intros={ma:'驿卒：“马侍中和随员还没回来。我认得他们去时的路，让我领人去找吧。”',cheng:'船工：“程公的船还在后头，吴船已经追上去了！咱们可有船去接他？”',du:'报信士卒：“杜、刘两位将军还在围里。粮快吃尽了，我是从一条窄路挤出来的。”',wang:'亲随：“那是王从事一行留下的记号，我认得。让我带路，见了人才好回话。”',huang:'江北使者：“回去的路断了，黄将军还在北岸。请拨船分批来接，这边岸上也得有人接手。”'};
+ for(const [id,r] of Object.entries(s.fronts))if(r.status==='locked'&&r.openAt<=s.round+1){r.status='holding';r.openedRound=s.round+1;receipt(s,intros[id],id,null,'first-contact');}
 }
 export function arriveRoute(s,id,task,receipt,unit){
  if(!eight(s)||!['rescue','scout'].includes(task))return;
@@ -67,10 +67,22 @@ export function advanceStages(s,id,speed,escort,cover,receipt){
  r.progress=r.stages.reduce((n,x)=>n+x.progress,0);
  if(r.stages.every(x=>x.status!=='holding')){r.status='safe';r.safeRound=s.round;r.urgency=0;receipt(s,(EIGHT_CONFIG[id]?.name||id)+'一路接应已完成，最后一批正返回接应营。',id);}
 }
+export function routeMessenger(s,front){
+ const r=s.fronts[front];
+ if(front==='ma'&&!r.located)return '驿卒';
+ if(front==='wang'&&!r.located)return '失散亲随';
+ if(s.routeVersion!=='eight-front-20261118-v4'||r.status!=='holding')return null;
+ if(front==='cheng'&&!r.boatReady)return '船工';
+ if(front==='du'&&!r.passageReady)return '报信士卒';
+ if(front==='huang'&&!r.boatReady)return '江北使者';
+ return null;
+}
 export function routeAuthority(s,front){
  if(eight(s)&&!['sha','camp'].includes(front)){
- const r=s.fronts[front],cfg=EIGHT_CONFIG[front],names=front==='du'?['杜路','刘宁']:front==='ma'&&!r.located?['驿卒']:front==='wang'&&!r.located?['失散亲随']:[cfg.name];
- const personStage=front==='ma'?r.stages[0]:r.stages.at(-1),speakerStates=Object.fromEntries(names.map(name=>[name,{status:personStage.status,location:personStage.status==='home'?'接应营':personStage.status==='safe'?'回营途中':!r.located&&['ma','wang'].includes(front)?'营中报信处':cfg.location}]));
+ const r=s.fronts[front],cfg=EIGHT_CONFIG[front],messenger=routeMessenger(s,front);
+ const names=messenger?[messenger]:front==='du'?['杜路','刘宁']:[cfg.name];
+ const personStage=front==='ma'?r.stages[0]:r.stages.at(-1);
+ const speakerStates=Object.fromEntries(names.map(name=>[name,{status:personStage.status,location:messenger?'营中报信处':personStage.status==='home'?'接应营':personStage.status==='safe'?'回营途中':cfg.location}]));
  return {front,status:r.status,location:personStage.status==='home'?'接应营':personStage.status==='safe'?'回营途中':!r.located&&['ma','wang'].includes(front)?(front==='ma'?'沿联络路线寻找，位置未核实':'往秭归撤退的队伍中，位置未核实'):cfg.location,speakerStates,knowledge:Object.fromEntries(['located','notified','boatReady','passageReady'].map(k=>[k,!!r[k]])),searchVerified:null,planAccepted:!!r.planAccepted,stages:r.stages.map(({id,name,status})=>({id,name,status})),aid:Object.values(s.units).filter(u=>u.target===front).map(({id,name,men,state,task,transport})=>({id,name,men,state,task,transport})),reports:s.receipts.filter(e=>e.front===front).slice(-8).map(({id,text})=>({id,text})),round:s.round};
  }
  const r=s.fronts[front],speakerStates=Object.fromEntries((r.stages||[]).filter(x=>front==='camp'||x.id==='chief').map(x=>[x.id==='chief'?'沙摩柯':x.id==='front'?'张南':'冯习',{status:x.status,location:x.status==='home'?'接应营':x.status==='safe'?'回营途中':front==='sha'?'谷道':'旧营'}]));
@@ -95,4 +107,51 @@ export function routeGuidance(s,front){
  if(front==='du')return r.passageReady?['出口已经接通，伤员撤出还有什么困难？','留下的人现在怎样？']:['营里现在还能撑住吗？','从哪边接应，才好带伤员一起突围？'];
  if(front==='huang')return !holding('first')?['黄权，最后一批人还有什么困难？','江北留下的人怎样相互照应？']:r.boatReady?['黄将军，对岸有回信了吗？','最后一批人过江还缺什么？']:['两岸接应还缺什么？','最后一批人怎样过江？'];
  return [];
+}
+
+// First contact continues the existing report. Each pair is spoken only after the player sends the question.
+const openingTalk = {
+ fu: [
+  ['将军，陛下遇害的消息，是谁告诉你的？','傅肜','吴军隔着山口喊的。我守在后头，陛下走得怎样，身边已经没人能告诉我了。'],
+  ['若能找到随驾的人，你最想问他什么？','傅肜','问他最后在哪儿见过陛下，可曾亲眼看见陛下脱险。旁人劝我走的话，先搁一搁。'],
+ ],
+ camp: [
+  ['张将军，前队若先走，营口谁接你的手？','张南','我等着有人来替。前头这些弟兄走得动，营口要是空了，追兵先撞上的就是冯将军那些伤兵。'],
+  ['冯将军，营口有人守了，你那边还缺什么？','冯习','还得有人来接。能自己走的我叫他们跟紧，躺着的那几个，光叫他们快些有什么用？'],
+ ],
+ sha: [
+  ['大王，那小卒可认出了谷里的人？','沙摩柯','他认得我，黑里却没看清那些人的脸。我只知道该往谷里找，还说不出谁在那儿。'],
+  ['若派人进谷，见了人该问什么？','沙摩柯','先问他同谁走散的，还有谁跟在后面。认得我的，劳你把人领到我跟前。还有谁没跟上，我得见了他们才问得清。'],
+ ],
+ ma: [
+  ['你走的时候，马侍中知道大营已经撤了吗？','驿卒','他还在等我的回信。叫我下山的时候，他问的是大营搬到哪儿去了，往后军书该送到哪儿。'],
+  ['那你还能领人找到他吗？','驿卒','上回落脚的地方我认得，我可以领路。他要是已经动身了，还得问沿路见过他的人。'],
+ ],
+ cheng: [
+  ['你方才说程公在后头，他怎么还没换船？','船工','我劝过他。可慢船上躺着伤员，连坐起来都得有人托着。他让我先把船靠稳，好把人扶过去。'],
+  ['若有船来接伤员，程公那条船呢？','船工','还得有人顾着末船。吴船追的正是那里，光把伤员接走，我可不敢说程公也脱身了。'],
+ ],
+ du: [
+  ['你是从窄路出来的，两位将军也能从那里走吗？','报信士卒','我一个人挤得出来。他们带着伤兵，要是连出口在哪儿都得摸着找，哪里走得快。'],
+  ['刘将军让你带回来什么话？','报信士卒','他让我临走再看一眼帐里的人。伤的都在，他要营里接人的时候，也给他们守着出口。'],
+ ],
+ wang: [
+  ['你认出的是王从事本人，还是路上的记号？','失散亲随','我认得记号，人还没见着。分开的时候，他正蹲在路旁，替一个走不动的看脚。'],
+  ['赶上前头的车，能问出他的下落吗？','失散亲随','我会问赶车的，最后在哪儿看见后面步行的人。王从事肯为伤员停脚，光追着车找，怕要错过他。'],
+ ],
+ huang: [
+  ['黄将军也在北岸等头一趟船吗？','江北使者','他把先过江的人排在前面，自己留下照应后头。我过来求船时，他还在岸上。'],
+  ['假如只能先接一船，谁还得等下一趟？','江北使者','黄将军和留在北岸的那批人。等头一批人上了南岸，船还得回来一趟。烦你把这话也带给接船的人。'],
+ ],
+};
+
+export function nextOpeningTurn(s,front){
+ const route=s.fronts[front],script=openingTalk[front];
+ if(s.routeVersion!=='eight-front-20261118-v4'||s.ended||!script||route?.status!=='holding')return null;
+ if(route.stages.some(g=>g.status!=='holding')||route.lastResponseRound!=null||route.located||route.searchVerified||route.boatReady||route.passageReady||route.scouted||route.planAccepted)return null;
+ if(front==='fu'&&(s.facts.liubeiAliveVerified||s.facts.withdrawalAccepted))return null;
+ if(Object.values(s.units).some(u=>u.target===front&&u.state==='active'))return null;
+ const history=s.messages.filter(m=>m.front===front&&m.kind==='question');
+ if(history.length>=script.length||history.some((m,i)=>(m.openingQuestion??m.text)!==script[i][0]))return null;
+ return script[history.length];
 }

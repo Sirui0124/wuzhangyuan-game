@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node server.mjs",
-    "test": "node build.mjs && node --test checks/campaign.test.mjs checks/fu-runtime.test.mjs checks/report-ai.test.mjs checks/route-ai.test.mjs checks/route-engine.test.mjs checks/eight-engine.test.mjs checks/eight-ai.test.mjs checks/crisis-ai.test.mjs checks/crisis-engine.test.mjs checks/crisis-event-runtime.test.mjs checks/crisis-event-ai.test.mjs checks/crisis-v4-engine.test.mjs checks/player-feedback.test.mjs checks/crisis-review.test.mjs checks/campaign-checkpoint.test.mjs checks/field-story.test.mjs",
+    "test": "node build.mjs && node --test checks/campaign.test.mjs checks/fu-runtime.test.mjs checks/report-ai.test.mjs checks/route-ai.test.mjs checks/route-engine.test.mjs checks/eight-engine.test.mjs checks/eight-ai.test.mjs checks/crisis-ai.test.mjs checks/crisis-engine.test.mjs checks/crisis-event-runtime.test.mjs checks/crisis-event-ai.test.mjs checks/crisis-v4-engine.test.mjs checks/player-feedback.test.mjs checks/crisis-review.test.mjs checks/campaign-checkpoint.test.mjs checks/field-story.test.mjs checks/dialogue-choices.test.mjs",
     "test:browser": "node checks/eight-front-browser.mjs",
     "test:eight-balance": "node checks/crisis-v4-balance.mjs",
     "test:balance": "node checks/campaign-balance.mjs",

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN" data-ui-theme="xuan" data-art-style="cinnabar" data-art-font="kai">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>街亭山营</title>
+<link rel="stylesheet" href="/dialogue-ink.css">
+<link rel="stylesheet" href="./ridge-map.css">
+<link rel="preload" as="fetch" href="./ridge-views.json" crossorigin>
+<script type="module" src="./viewer.js"></script>
+</head>
+<body>
+<main id="view" tabindex="0" aria-label="街亭山营全景">
+  <canvas id="panorama"></canvas><div id="ground-paths" role="group" aria-label="地面去向">
+    <button id="prev" disabled hidden></button><button id="next" disabled hidden></button><button id="branch" disabled hidden></button><button id="crossing" disabled hidden></button>
+  </div><div id="pins"></div>
+</main>
+<header>
+  <button id="to-tent" hidden>马谡军帐</button><button id="to-origin" hidden>返回</button>
+  <select id="zone" disabled aria-label="地点快捷入口"><option value="overview">街亭全营</option><option value="water">山脚水站</option><option value="cook">半山灶棚</option><option value="clerk">山上营务帐</option></select>
+  <div id="preview" hidden><select id="round" aria-label="查看轮次"><option value="0">第一轮</option><option value="1">第二轮</option><option value="2">第三轮</option></select><label id="ready" hidden><input type="checkbox" id="supplied">粮水铺已备</label></div>
+  <details id="help"><summary>操作</summary><p>点地面箭头走到标出的地点。A 沿山路退一站，D 或 Q 进一站。<br>方向键环顾，也可按住画面拖动。<br>点击标记，或看向标记按 E 交谈、调查。</p></details>
+</header>
+<nav aria-label="当前位置"><output id="station" aria-live="polite"></output></nav>
+<button id="route-open" hidden aria-label="打开营地地图" aria-haspopup="dialog"><canvas id="mini-map" aria-hidden="true"></canvas><span aria-hidden="true">北</span></button>
+<dialog id="route-map" aria-labelledby="route-title"><div class="route-head"><strong id="route-title">山营路线</strong><button id="route-scope"></button><button id="route-close" aria-label="关闭地图">关闭</button></div><canvas id="route-drawing" role="img"></canvas><p id="route-caption"></p></dialog>
+<button id="road" hidden>闲谈</button><div id="status" role="status"></div>
+<div id="game-root"><section id="speech" class="game-scene" data-phase="dialogue" role="dialog" tabindex="-1" hidden>
+  <div class="dialogue-box dialogue-advance"><span class="dialogue-speaker" id="speaker"></span><span class="dialogue-reading"><span class="dialogue-text" id="line"></span></span></div>
+</section></div>
+</body></html>

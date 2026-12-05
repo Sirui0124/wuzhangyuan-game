@@ -2,6 +2,15 @@
 .jieting-pair { position:absolute;inset:13vh 9vw 0;display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none; }
 .jieting-pair .character-art { width:40%;height:84vh;object-fit:contain;object-position:bottom;opacity:1;mask-image:linear-gradient(0deg,transparent,#000 21%); }
 .jieting-pair .is-listening { filter:brightness(.77) saturate(.7); }
+jieting-portrait { position:relative; display:block; container-type:size; overflow:hidden; pointer-events:none }
+jieting-portrait > img { width:100%; height:100%; object-fit:contain; object-position:center bottom }
+jieting-portrait > model-viewer { position:absolute; bottom:0; left:50%; transform:translateX(-50%); width:min(100cqw,66.6667cqh); height:min(100cqh,150cqw); opacity:0; pointer-events:none; --progress-bar-height:0 }
+jieting-portrait.mesh-ready > model-viewer { opacity:1 }
+jieting-portrait > img { visibility:hidden }
+jieting-portrait.mesh-failed > img, .jieting-portrait-fallback jieting-portrait:not(.mesh-ready) > img { visibility:visible }
+jieting-portrait > model-viewer { --poster-transition:none; --poster-color:transparent }
+#game-root[data-chapter=jieting] .character-identity { animation:none }
+:root:not(.jieting-portrait-fallback) #game-root:has(jieting-portrait.is-speaking:not(.mesh-ready,.mesh-failed)) .character-identity { visibility:hidden }
 .jieting-scene-enter .scene-image { animation:jieting-arrive .65s ease both; }
 @keyframes jieting-arrive { from { opacity:.2; } to { opacity:1; } }
 :root[data-ui-theme=xuan] #game-root .jieting-scene .scene-image { filter:saturate(.8) brightness(.84); }
@@ -69,16 +78,18 @@
 .jieting-deployment.is-troops-updated .deployment-feedback { animation:jieting-troops-notice 1.2s ease-out; }
 @keyframes jieting-troops-shift { from { width:var(--previous-share); } to { width:var(--below-share); } }
 @keyframes jieting-troops-notice { from { color:#ffdf8c; } to { color:#d7dfbf; } }
-:root[data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace.jieting-expression.has-deployment .workspace-layout { top:var(--deployment-content-top); }
+:root[data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace.jieting-expression.has-deployment {
+    height:var(--game-viewport-height,100dvh);min-height:0;padding:var(--deployment-content-top) 0 18px;overflow:hidden;
+}
+:root[data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace.jieting-expression.has-deployment > .workspace-layout {
+    max-height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;
+}
 :root[data-ui-theme=xuan] #game-root .jieting-scene.has-deployment .dialogue-box { bottom:clamp(48px,7dvh,76px);max-height:calc(100dvh - var(--deployment-content-top) - clamp(48px,7dvh,76px));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#c5b68b66 transparent;box-sizing:border-box; }
 :root[data-ui-theme=xuan] #game-root .jieting-scene.has-deployment .dialogue-box::before { inset:0; }
 :root[data-ui-theme=xuan] #game-root .jieting-scene.has-deployment .scout-choice button { box-sizing:border-box;max-width:100%;min-width:0; }
 :root[data-ui-theme=xuan] #game-root .jieting-scene.has-deployment .portrait-stage[data-composition] { top:var(--deployment-content-top);bottom:0;height:auto; }
 .jieting-scene.has-deployment .jieting-pair { top:var(--deployment-content-top); }
 .jieting-scene.has-deployment .jieting-pair .character-art { height:100%; }
-#game-root:has(.jieting-scene.has-deployment) .character-identity { top:calc(var(--deployment-top) + var(--deployment-panel-height) + 4px);display:flex;align-items:baseline;gap:12px;padding:4px 12px; }
-#game-root:has(.jieting-scene.has-deployment) .character-identity strong { font-size:20px;letter-spacing:.08em; }
-#game-root:has(.jieting-scene.has-deployment) .character-identity span { font-size:16px;letter-spacing:0; }
 @media(max-width:1000px) {
  :is(.jieting-scene,.jieting-expression).has-deployment,#game-root:has(.jieting-scene.has-deployment) { --deployment-panel-height:226px; }
  .jieting-deployment { width:calc(100% - 48px); }
@@ -114,7 +125,10 @@
 :root[data-compact-viewport] #game-root .jieting-deployment .deployment-tick:nth-child(even)>span { top:37px; }
 :root[data-compact-viewport] #game-root .jieting-deployment .deployment-caption { flex-direction:column;align-items:flex-start;gap:8px; }
 :root[data-compact-viewport] #game-root .jieting-deployment .deployment-threshold { text-align:left; }
-:root[data-compact-viewport][data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace.jieting-expression.has-deployment .workspace-layout { top:58px;left:calc(var(--game-safe-left) + var(--deployment-side-width) + 12px); }
+:root[data-compact-viewport][data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace.jieting-expression.has-deployment {
+    padding-left:calc(var(--game-safe-left) + var(--deployment-side-width) + 12px);padding-right:var(--game-safe-right);
+}
+:root[data-compact-viewport][data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace.jieting-expression.has-deployment > .workspace-layout { width:100%; }
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .jieting-expression.has-deployment .expression-heading { flex-direction:column;align-items:flex-start; }
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .jieting-expression.has-deployment .expression-current-reply { max-width:100%;margin:0; }
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .jieting-expression.has-deployment .expression-paper { grid-template-columns:minmax(0,1fr);row-gap:16px; }
@@ -124,4 +138,9 @@
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace.jieting-expression.has-deployment .expression-inspection-slot>:is(.thought-inventory,.thought-detail-popover) { width:100%;max-width:100%; }
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .jieting-scene.has-deployment .dialogue-box { left:calc(var(--game-safe-left) + var(--deployment-side-width) + 12px);right:var(--game-safe-right);bottom:max(30px,env(safe-area-inset-bottom));max-height:calc(var(--game-viewport-height) - 98px);width:auto; }
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root:has(.jieting-scene.has-deployment) .character-identity { display:none; }
+.jieting-reply-options { margin:0.5em 0; }
+.jieting-reply-options summary { cursor:pointer; }
+.jieting-reply-options button { display:block; width:100%; margin-top:0.4em; padding:0.5em 0.7em; text-align:left; }
+.jieting-setback { display:flex; flex-wrap:wrap; align-items:center; gap:.35em 1em; margin-top:.45em; }
+.jieting-setback button { cursor:pointer; text-decoration:underline; }
 

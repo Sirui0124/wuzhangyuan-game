@@ -1,6 +1,12 @@
 import {createHash} from 'node:crypto';
 const names={sha:'沙摩柯',fu:'傅肜',camp:'冯习、张南',ma:'马良',cheng:'程畿',du:'杜路、刘宁',wang:'王甫',huang:'黄权'};
 export const effectiveResponse=(s,id)=>s.fronts[id]?.lastResponseRound===s.round||Object.values(s.units).some(u=>u.state==='active'&&u.target===id&&u.men>0&&['rescue','relieve','suppress'].includes(u.task));
+export function crisisEventDeltas(s,id){
+ const r=s.fronts[id];
+ if(r.status!=='holding'||effectiveResponse(s,id)||r.urgency<30)return [];
+ return r.urgency<=50?[-10,-5,0,5,10]:[5,10];
+}
+export const crisisAfterEvent=(before,delta)=>Math.max(0,Math.min(100,before+delta));
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const threats={sha:'谷道上的追兵',fu:'后阵的吴军',camp:'营口的追兵',ma:'沿路搜寻的吴军',cheng:'江岸的追兵',du:'窄道口的吴军',wang:'退路上的追兵',huang:'渡口附近的吴军'};
 function candidates(id,delta,r){
@@ -22,10 +28,11 @@ export function prepareCrisisEvents(s,random){
  if(s.crisisEventDraft?.round===s.round)return s.crisisEventDraft;
  const events=[];
  for(const [front,r]of Object.entries(s.fronts)){
-  if(r.status!=='holding'||effectiveResponse(s,front)||r.urgency<30)continue;
-  const before=r.urgency,deltas=before<=50?[-10,-5,0,5,10]:[5,10];
-  const delta=deltas[Math.min(deltas.length-1,Math.floor(random(s)*deltas.length))];
-  const pool=candidates(front,delta,r),fallbackId=pool[Math.floor(random(s)*pool.length)].id;
+  const deltas=crisisEventDeltas(s,front);
+  if(!deltas.length)continue;
+  const before=r.urgency;
+  const delta=deltas[Math.min(deltas.length-1,Math.floor(random(s,'pressure',front)*deltas.length))];
+  const pool=candidates(front,delta,r),fallbackId=pool[Math.floor(random(s,'wording',front)*pool.length)].id;
   const context={routeName:names[front],stages:r.stages.map(({id,name,status})=>({id,name,status})),response:{lastResponseRound:r.lastResponseRound??null,inTransit:Object.values(s.units).some(u=>u.target===front&&['queued','marching'].includes(u.state))},knowledge:{scouted:!!r.scouted,searchVerified:!!r.searchVerified,located:!!r.located,notified:!!r.notified,boatReady:!!r.boatReady,passageReady:!!r.passageReady,localOrganization:r.localOrganization||null},activeAid:Object.values(s.units).filter(u=>u.target===front).map(({men,state,task})=>({men,state,task})),recentReports:s.receipts.filter(x=>x.front===front).slice(-5).map(({text})=>text)};
   const snapshotHash=digest({round:s.round,front,before,delta,context});
   events.push({front,round:s.round,before,delta,candidates:pool,fallbackId,snapshotHash,context});
@@ -41,7 +48,7 @@ export function applyCrisisEvents(s,selections=[],receipt=()=>{}){
   const selected=Array.isArray(selections)?selections.find(x=>x.front===e.front&&x.round===e.round&&x.snapshotHash===e.snapshotHash&&e.candidates.some(c=>c.id===x.eventId)):null;
   const chosen=e.candidates.find(x=>x.id===(selected?.eventId||e.fallbackId));
   // Preserve the event as a persistent offset; no second unresponsive pressure is applied.
-  const before=r.urgency,after=Math.max(0,Math.min(100,before+e.delta)),actualDelta=after-before;
+  const before=r.urgency,after=crisisAfterEvent(before,e.delta),actualDelta=after-before;
   r.eventOffset=(r.eventOffset||0)+actualDelta;
   const event={front:e.front,round:s.round,eventId:chosen.id,delta:e.delta,actualDelta,before,after,text:chosen.text,source:['model','fixed'].includes(selected?.source)?selected.source:'fallback',snapshotHash:e.snapshotHash,...(selected?.promptVersion?{promptVersion:selected.promptVersion}:{}),...(selected?.fallbackReason?{fallbackReason:selected.fallbackReason}:{})};
   r.lastCrisisEvent=event;s.crisisEvents.push(event);receipt(s,chosen.text,e.front);

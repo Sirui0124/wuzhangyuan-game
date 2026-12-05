@@ -1,5 +1,6 @@
-import type { RouteStage, Session } from './campaign-client.js';
-import { batchName, names, type Front } from './campaign-intent.js';
+import type { Session } from './campaign-client.js';
+import { batchName, names, statusText, type Front } from './campaign-intent.js';
+import { dispatches, secondAccounts } from './dispatch-stories.js';
 import { ENDING_STORIES } from './ending-report.js';
 
 // Historical outcomes are for the reader. Only the live session supplies current military intelligence.
@@ -36,36 +37,9 @@ const FRONT_FILMS: Partial<Record<Front, FrontFilm>> = {
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const dialog = $<HTMLDialogElement>('front-story');
 const filmHost = $('story-film');
-let active: { front: Front; film?: FrontFilm } | null = null;
+let active: { front: Front; film?: FrontFilm; illustrated: boolean; cover: string; caption: string } | null = null;
 
-export function conditionLabel(stage: {status:string;assessment?:{mode?:string;eligible:boolean;probability:number;reasons:string[]}}){
-    if(stage.status==='home')return '已归营';
-    if(stage.status==='safe')return '脱险返程';
-    const a=stage.assessment;
-    if(!a)return '待接应';
-    if(a.mode==='autonomous')return '可自行撤离';
-    if(!a.eligible){
-        const noEscort=a.reasons.some(r=>r.includes('护送队尚未在岗'));
-        const noCover=a.reasons.some(r=>r.includes('后队伤员'));
-        if(noCover)return noEscort?'缺护送和掩护':'后队缺掩护';
-        return noEscort?'待护送到位':'待会合';
-    }
-    if(a.probability===0)return '追击未压住';
-    if(a.probability===1)return '可撤离';
-    if(a.reasons.some(r=>r.includes('掩护兵力不足')))return '可撤，添掩护有利';
-    if(a.reasons.some(r=>r.includes('护送人手有限')))return '可撤，添护送有利';
-    return '正在争取撤离';
-}
-export function conditionDetail(stage: RouteStage){
-    const condition=conditionLabel(stage);
-    const assessment=stage.assessment;
-    if(stage.status!=='holding'||!assessment?.eligible)return condition;
-    const p=assessment.probability;
-    if(!Number.isFinite(p)||p<0||p>1)return condition;
-    const percent=Math.round(p*100);
-    const chance=p===0?'0%':p===1?'100%':percent===0?'不足1%':percent===100?'超过99%':'约'+percent+'%';
-    return condition+' · 当前单轮脱险率'+chance;
-}
+const strengthNote = '在岗按现有实兵计算，低于参考人数也能出力。';
 function routeNeed(front:Front,session:Session){
     const route=session.fronts[front],d=route.deployment;
     if(session.ended||route.status!=='holding'||!d)return '';
@@ -78,28 +52,118 @@ function routeNeed(front:Front,session:Session){
         const delivered=session.fieldStory.notes.some(n=>n.key==='front_word_received');
         needs.camp=delivered?'前队平安的口信已到冯习手里。后队伤员仍须掩护。':'张南已在营里，冯习还守着伤员。后队仍须掩护。';
     }
+    if (session.crisisRules?.routeTactics === 1) {
+        if (front === 'cheng') {
+            needs.cheng = route.stages?.find(group => group.id === 'wounded')?.status === 'holding'
+                ? '护送船多一些，伤员容易先转走。想让末船也脱身，可以再派一队掩护。'
+                : '伤员已经撤出。留住护送船，另派一队掩护，能帮程畿的末船脱身。';
+        }
+        if (front === 'wang') {
+            needs.wang = route.responseFacts?.scout
+                ? '侦察队已随亲随认过路。让护送队接上伤员，整队撤出会更容易。'
+                : '护送队可以随亲随直接找人。也可以先派人随他认路，后到的护送队带伤员撤出会更容易。';
+        }
+        if (front === 'du') needs.du = '护送队能接人突围。若另有一队掩护出口，走得慢的伤兵也容易跟上。';
+        if (front === 'huang') {
+            needs.huang = route.stages?.find(group => group.id === 'first')?.status === 'holding'
+                ? '接应船可以分批渡人。若前批先过江，留下护送队继续渡运，下一趟更容易接走黄权和末批将士。'
+                : '前批已经渡过江。留下护送队继续渡运，接走黄权和末批将士会更容易。';
+        }
+    }
+    const waiting = (route.stages || []).filter(batch => batch.status === 'holding');
+    const ready = waiting.filter(batch => batch.assessment?.eligible);
+    if (ready.length) {
+        const names = ready.map(batch => batch.name).join('、');
+        const remaining = session.round + 1 < (session.roundLimit ?? 6)
+            ? '若本轮未撤出，接应条件仍在就可再试。' : '本轮是最后一次撤离机会。';
+        return names + '已有撤离机会。' + remaining + (needs[front] || '');
+    }
     return needs[front] || '';
 }
 export function routeBrief(front:Front,session:Session){
     const need = routeNeed(front, session);
     const d = session.fronts[front].deployment;
     if (!need || !d) return '';
-    return need+' 在岗／参考兵力：护送 '+d.escort+'／'+d.escortReference+'，掩护 '+d.cover+'／'+d.coverReference+'。参考兵力有助压低危机。';
+    return need+' 在岗／参考兵力：护送 '+d.escort+'／'+d.escortReference+'，掩护 '+d.cover+'／'+d.coverReference+'。'+strengthNote;
 }
 function currentIntelligence(front: Front, session: Session) {
     const route = session.fronts[front];
     if (route.status === 'home') return '已归营。';
     if (route.status === 'safe') return '已脱险，正在归营。';
     if (session.ended) return '营救已结束，仍待撤出的人员列在下方。';
-    if (route.urgency===100) return '追击极紧。危机到100仍能接应，最迟须在第'+(session.roundLimit??8)+'轮结束前脱险。';
-    if (route.assessment?.autonomousEligible) return '已具备自行撤离条件，尚未收到脱险回报。';
+    if (route.urgency===100) return '追击极紧，眼下仍能接应。最迟须在第'+(session.roundLimit??8)+'轮结束前脱险。';
+    if (route.assessment?.autonomousEligible) return '退路已经核实，前线有人可以自行撤离。';
     if (front === 'sha' && session.routeInfo?.sha?.searchVerified) return '谷道会合处已核实，仍待撤出。';
     if (front === 'fu' && session.facts.liubeiAliveVerified) {
         return '刘备仍在的可信消息已送达傅肜。' +
             (session.facts.withdrawalAccepted ? '傅肜已答应撤离，仍待脱险回报。' : '傅肜仍在后阵。');
     }
-    return route.lastCrisisEvent?.text || '仍待接应。';
+    return route.lastCrisisEvent?.round === session.round ? route.lastCrisisEvent.text : '仍待接应。';
 }
+
+let beats: (typeof dispatches)[Front] = [];
+let page = 0;
+let playing = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+function stopPages() {
+    clearTimeout(timer);
+    playing = false;
+    $('story-pages').hidden = true;
+    dialog.classList.remove('reading-stills');
+}
+function showCover() {
+    stopPages();
+    if (!active) return;
+    const image = $<HTMLImageElement>('story-image');
+    image.src = active.cover;
+    image.alt = active.caption;
+    $('story-caption').textContent = active.caption;
+}
+function renderPage() {
+    clearTimeout(timer);
+    if (!active || !active.illustrated) return;
+    const [asset, seconds, caption] = beats[page];
+    const image = $<HTMLImageElement>('story-image');
+    image.src = '/art/dispatch/' + asset + '.webp';
+    image.alt = '';
+    $('story-caption').textContent = caption;
+    $('page-index').textContent = (page + 1) + ' / ' + beats.length;
+    $<HTMLButtonElement>('page-back').disabled = page === 0;
+    $('page-next').setAttribute('aria-label', page === beats.length - 1 ? '查看军情' : '下一幅');
+    $('page-play').textContent = playing ? '暂停' : '自动播放';
+    if (playing && !document.hidden) timer = setTimeout(nextPage, seconds * 1000);
+}
+function nextPage() {
+    if (!active) return;
+    if (page + 1 === beats.length) { showCover(); $('story-opening-heading').focus(); return; }
+    page++;
+    renderPage();
+}
+function startPages(second = false) {
+    if (!active?.illustrated) return;
+    beats = (second && secondAccounts[active.front]?.beats) || dispatches[active.front];
+    page = 0;
+    playing = true;
+    dialog.classList.add('reading-stills');
+    $('story-pages').hidden = false;
+    dialog.scrollTop = 0;
+    $('story-title').focus();
+    renderPage();
+}
+$('page-back').onclick = () => { page = Math.max(0, page - 1); renderPage(); };
+$('page-next').onclick = nextPage;
+$('page-play').onclick = () => { playing = !playing; renderPage(); };
+$('page-exit').onclick = () => { showCover(); $('story-opening-heading').focus(); };
+$('story-stills-replay').onclick = () => startPages();
+$('story-second').onclick = () => startPages(true);
+$('story-still').onclick = () => { if (!$('story-pages').hidden) nextPage(); };
+dialog.addEventListener('keydown', e => {
+    if (e.code === 'Space' && !$('story-pages').hidden && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        nextPage();
+    }
+});
+document.addEventListener('visibilitychange', () => { if (!$('story-pages').hidden) renderPage(); });
 
 function stopFilm() {
     if (document.fullscreenElement === filmHost) void document.exitFullscreen().catch(() => {});
@@ -114,16 +178,19 @@ function stopFilm() {
     dialog.classList.remove('playing-film');
 }
 
-function showReading(focus = false) {
+function showReading(focus = false, pages = false) {
     stopFilm();
     $('story-reading').hidden = false;
     dialog.scrollTop = 0;
-    if (focus) $('story-opening-heading').focus();
+    if (pages && active?.illustrated) startPages();
+    else showCover();
+    if (focus) (pages ? $('story-title') : $('story-opening-heading')).focus();
 }
 
 export function playStoryFilm() {
     const film = active?.film;
     if (!film || !dialog.open) return;
+    stopPages();
     stopFilm();
     $('story-reading').hidden = true;
     dialog.classList.add('playing-film');
@@ -150,7 +217,7 @@ export function playStoryFilm() {
     }
     $('story-skip').before(video);
     const finish = () => {
-        if (dialog.open && filmHost.contains(video)) showReading(true);
+        if (dialog.open && filmHost.contains(video)) showReading(true, true);
     };
     video.addEventListener('ended', finish, { once: true });
     video.addEventListener('error', finish, { once: true });
@@ -170,12 +237,18 @@ export function openFrontStory(front: Front, session: Session, firstVisit: boole
     const oldSha = front === 'sha' && !session.routeInfo?.sha && !session.routeVersion;
     const story = ENDING_STORIES[front];
     const film = oldSha ? undefined : FRONT_FILMS[front];
-    active = { front, film };
+
     $('story-title').textContent = names[front];
-    $('story-crisis').textContent = `危机度 ${session.fronts[front].urgency}`;
+    $('story-crisis').textContent = `危机系数 ${session.fronts[front].urgency}`;
     const image = $<HTMLImageElement>('story-image');
     const caption = oldSha ? '山林向导送来的初报' : story.caption;
     image.src = oldSha ? '/art/intro/sha.png' : `/art/ending/${story.image}.png`;
+    active = { front, film, illustrated: !oldSha, cover: image.src, caption };
+    $('story-stills-replay').hidden = oldSha;
+    const second = secondAccounts[front];
+    $('story-second').hidden = !second;
+    $('story-second').textContent = second?.name + '的见闻';
+    $('story-stills-replay').textContent = second ? (front === 'camp' ? '张南' : '杜路') + '的见闻' : '看图文';
     image.alt = caption;
     $('story-caption').textContent = caption;
     $('story-history').textContent = HISTORY[front];
@@ -191,7 +264,7 @@ export function openFrontStory(front: Front, session: Session, firstVisit: boole
         const name = document.createElement('dt');
         name.textContent = batchName(front, group, session.routeInfo?.sha?.searchVerified);
         const state = document.createElement('dd');
-        state.textContent = session.ended && group.status === 'holding' ? '尚未脱险' : conditionDetail(group);
+        state.textContent = statusText(group.status);
         row.append(name, state);
         return row;
     });
@@ -207,17 +280,21 @@ export function openFrontStory(front: Front, session: Session, firstVisit: boole
             label.textContent = value;
             strength.append(label);
         }
+        const note = document.createElement('small');
+        note.textContent = strengthNote;
+        strength.append(note);
     }
     $<HTMLDetailsElement>('story-background').open = false;
     $('story-replay').hidden = !film;
     dialog.showModal();
     if (film && firstVisit) playStoryFilm();
-    else showReading();
+    else showReading(false, firstVisit);
 }
 
 export function closeFrontStory() {
     if (!dialog.open) return;
     stopFilm();
+    stopPages();
     active = null;
     dialog.close();
 }
@@ -226,7 +303,7 @@ export function storyContact() {
     return dialog.open && !$('story-reading').hidden ? active?.front : undefined;
 }
 
-$('story-skip').addEventListener('click', () => showReading(true));
+$('story-skip').addEventListener('click', () => showReading(true, true));
 $('story-replay').addEventListener('click', playStoryFilm);
 $('close-story').addEventListener('click', closeFrontStory);
 dialog.addEventListener('cancel', event => {

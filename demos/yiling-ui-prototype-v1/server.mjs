@@ -8,6 +8,9 @@ const files={
  '/':['public/index.html','text/html; charset=utf-8'],
  '/style.css':['public/style.css','text/css; charset=utf-8'],
  '/app.js':['.build/campaign-app.js','text/javascript; charset=utf-8'],
+ '/round-brief.js':['.build/round-brief.js','text/javascript; charset=utf-8'],
+ '/front-story.js':['.build/front-story.js','text/javascript; charset=utf-8'],
+ '/dispatch-stories.js':['.build/dispatch-stories.js','text/javascript; charset=utf-8'],
  '/ending-report.js':['.build/ending-report.js','text/javascript; charset=utf-8'],
  '/ending-report.css':['public/ending-report.css','text/css; charset=utf-8'],
  '/art/ending/river.png':['public/art/ending/river.png','image/png'],
@@ -19,6 +22,7 @@ const files={
  '/campaign-intent.js':['.build/campaign-intent.js','text/javascript; charset=utf-8'],
  '/terrain.png':['../yiling-radio-lab-v6/public/terrain-night-v1.png','image/png'],
  '/ui-heavy.css':['public/ui-heavy.css','text/css; charset=utf-8'],
+ ...Object.fromEntries(['camp-voice','field-brief','dispatch-paper'].map(name => [`/art/${name}.webp`, [`public/art/${name}.webp`, 'image/webp']])),
  '/art/material-atlas-v1.png':['public/art/material-atlas-v1.png','image/png'],
  '/art/ledger-frame.svg':['public/art/ledger-frame.svg','image/svg+xml'],
  '/dispatch-intent.js':['.build/dispatch-intent.js','text/javascript; charset=utf-8'],
@@ -48,6 +52,6 @@ http.createServer(async(req,res)=>{
    return json(res,status,{ok:false,error:signal.aborted?'等待回复超时，原话已保留。请重试。':e.message,...(e.session?{session:e.session}:{})});
   }
  }
- const f=files[p];if(!f){res.writeHead(404);return res.end('Not found');}
+ const f=/^\/art\/dispatch\/[a-z0-9]+\.webp$/.test(p)?['public'+p,'image/webp']:files[p];if(!f){res.writeHead(404);return res.end('Not found');}
  try{const data=await readFile(new URL(f[0],import.meta.url));res.writeHead(200,{'Content-Type':f[1],'Cache-Control':'no-store'});res.end(data);}catch{res.writeHead(500);res.end('Build the prototype first.');}
 }).listen(8956,'127.0.0.1',()=>console.log('第四章傅肜试玩 http://127.0.0.1:8956/'));

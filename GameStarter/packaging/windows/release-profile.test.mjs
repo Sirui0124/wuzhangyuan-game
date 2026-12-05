@@ -18,6 +18,8 @@ test('release profile removes omitted chapter content and orphan imports without
   put('GameStarter/web-demo/src/chapter-two.js',"import './grain-only.js';");put('GameStarter/web-demo/src/grain-only.js','export {};');
   put('GameStarter/web-demo/src/game.js','const html=`<img src="${portrait}"><img src="/ui/achievements/${id}.png">`;');
   put('ui/achievements/first.png','used-dynamic');put('unused.png','unused');
+  put('jieting-camp/art/dialogue/camp-a-quan.glb','mesh');
+  put('jieting-camp/art/viewer/LICENSE','license');
   json('story/chapter-access.json',[{id:'wuzhang',nodes:['a']},{id:'grain',nodes:['b'],successNodes:['b'],successEndings:['E1']}]);
   json('story/chapter-one.branch.json',{id:'a',film:{src:'/video/current/branch.mp4',subtitles:'/video/subtitles/branch.vtt'}});json('story/chapter-two.films.json',{id:'b'});
   put('video/current/branch.mp4','branch');put('video/subtitles/branch.vtt','WEBVTT');
@@ -34,5 +36,7 @@ test('release profile removes omitted chapter content and orphan imports without
   assert.match(readFileSync(resolve(target,'GameStarter/web-demo/src/release-profile.js'),'utf8'),/wuzhang.*yiling/);
   assert.equal(JSON.parse(readFileSync(resolve(target,'story/chapter-access.json')))[1].nodes.length,0);
   assert.ok(result.report.removedBytes>0);
+  assert.ok(existsSync(resolve(target,'jieting-camp/art/dialogue/camp-a-quan.glb')));
+  assert.ok(existsSync(resolve(target,'jieting-camp/art/viewer/LICENSE')));
  }finally{if(!folder.startsWith(cache+sep))throw Error('Unsafe cleanup');rmSync(folder,{recursive:true,force:true});}
 });

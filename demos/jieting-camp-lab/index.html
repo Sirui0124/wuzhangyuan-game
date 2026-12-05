@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN" data-ui-theme="xuan" data-art-style="cinnabar" data-art-font="kai">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>街亭 · 山麓驻营</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/dialogue-ink.css">
+  <link rel="stylesheet" href="/campaign-art.css">
+  <link rel="stylesheet" href="./style.css">
+  <script>
+    if (window.top === window && location.pathname.startsWith('/jieting-camp/')) {
+      const dest = new URL('/', location.origin);
+      dest.search = location.search;
+      dest.searchParams.set('chapter', 'jieting');
+      dest.searchParams.set('scene', 'camp');
+      location.replace(dest);
+    }
+    else if (['8932','8933'].includes(location.port)) location.replace('http://127.0.0.1:8934/');
+  </script>
+</head>
+<body>
+<div id="game-root"></div>
+<script>
+  // A running standalone preview keeps the file list it read at startup.
+  window.addEventListener('error', event => {
+    if (event.target?.id !== 'camp-boot' || location.port !== '8934') return;
+    const link = document.createElement('a');
+    const target = new URL('http://127.0.0.1:8812/');
+    target.search = location.search;
+    target.searchParams.set('chapter', 'jieting');
+    target.searchParams.set('scene', 'camp');
+    target.searchParams.set('playtest', '1');
+    link.href = target.href;
+    link.className = 'chapter-return';
+    link.textContent = '独立服务待重启 · 打开第二章试玩';
+    document.querySelector('#game-root').replaceChildren(link);
+  }, true);
+</script>
+<script id="camp-boot" type="module" src="./camp-entry.ts"></script>
+</body>
+</html>

@@ -37,6 +37,27 @@ function judgment(overrides = {}) {
 }
 const parse = (raw, req = request()) => parseJietingJudgment(JSON.stringify(raw), req);
 
+test('the acknowledgment cannot approve a different troop total from the formal order',async()=>{
+    const req=request(),j=parse(judgment(),req);
+    j.response='山上留五千待机，余部先下，这个安排我记下了。';
+    const result=await reviewJietingReply(j,req,new AbortController().signal,{respond:async()=>{throw Error('military totals are settled locally');}});
+    assert.equal(result.responseOrigin,'review-fallback');
+    assert.doesNotMatch(result.response,/五千|余部/);
+    assert.equal(result.outcome,j.outcome);
+});
+
+test('a spliced quote asks for an exact correction in the affected field',async()=>{
+    const raw=judgment(), bad=structuredClone(raw), prompts=[];
+    bad.criteria.reinforcementUse.quote='请先……守水路';
+    const result=await judgeJietingDialogue(request(),new AbortController().signal,{respond:async({text})=>{
+        prompts.push(text);
+        return {text:JSON.stringify(prompts.length===1?bad:prompts.length===2?raw:{})};
+    }});
+    assert.match(prompts[1],/criteria\.reinforcementUse\.quote/);
+    assert.equal(result.input,request().input);
+    assert.equal(result.outcome,parse(raw).outcome);
+});
+
 test('first round may propose water, carries reasons, and grants no model-authored numbers or score bundle', () => {
     const raw = judgment({ below: 25000, scores: { w: 10, m: 10, r: 10 }, troops: 90000, ending: 'victory' });
     const out = parse(raw);

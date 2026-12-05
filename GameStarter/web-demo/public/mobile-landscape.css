@@ -16,7 +16,7 @@
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .dialogue-reading { max-height:none; }
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .game-scene .dialogue-box::before { inset:0; }
 /* The same character details remain available through 人物志 in the header. */
-:root[data-compact-viewport][data-ui-theme=xuan] #game-root .character-identity { display:none; }
+:root[data-compact-viewport][data-ui-theme=xuan] #game-root:not(:has(.portrait-stage,.jieting-pair)) .character-identity { display:none; }
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .dialogue-key-hint { bottom:max(5px,env(safe-area-inset-bottom));right:var(--game-safe-right); }
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace>.workspace-modes,
 :root[data-compact-viewport][data-ui-theme=xuan] #game-root .workspace-screen.inventory-open.expression-workspace>.workspace-modes { top:48px;left:var(--game-safe-left);right:var(--game-safe-right);width:auto;padding:0; }

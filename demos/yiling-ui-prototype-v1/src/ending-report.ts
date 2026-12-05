@@ -134,7 +134,7 @@ function resultCopy(r:Route){
 function routePage(r:Route,index:number){
  return `<section id="ending-panel-${r.id}" class="ending-page" role="tabpanel" aria-labelledby="ending-tab-${r.id}" ${index?'hidden':''}>
  <div class="folio-scene"><img src="./art/ending/${r.story.image}.png" alt="${r.story.caption}"><div class="folio-intro"><strong>${r.story.name}</strong><h2>${r.story.title}</h2><p>${r.story.before}</p></div></div>
- <article class="ending-prose folio-result"><div><h3>此役</h3><p>${esc(resultCopy(r))}</p>${r.echoes.map(text=>`<p class="field-account">${esc(text)}</p>`).join('')}</div><div><h3>人员去向</h3><ul class="ending-stage-list">${r.stages.map(stageLine).join('')}</ul></div></article></section>`;
+ <article class="ending-prose folio-result"><div><h3>收兵时的军报</h3>${r.echoes.map(text=>`<p class="field-account">${esc(text)}</p>`).join('')}<ul class="ending-stage-list">${r.stages.map(stageLine).join('')}</ul></div><div><h3>此役结局</h3><p>${esc(resultCopy(r))}</p></div></article></section>`;
 }
 export function endingMarkup(s:Session){
  const m=endingModel(s);

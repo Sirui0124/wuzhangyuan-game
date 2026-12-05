@@ -21,10 +21,15 @@ export const REPORT_PROMPT=`你是《逆转五丈原》第四章接应营的军�
 只输出 {"paragraphs":[{"front":"sha|camp|fu|ma|cheng|du|wang|huang|camp-base","text":"军报正文","eventIds":["确切事件ID"]}]}。每个front只写一段，每段引用该路实际事件ID；必须覆盖输入中每个有事件的front，不写没有事件的front。最多九段，每段最多180字。不要输出标题、Markdown、括号导演说明或字段解释。`;
 
 const NAMES={sha:'沙摩柯',camp:'冯习·张南',fu:'傅肜',ma:'马良',cheng:'程畿',du:'杜路·刘宁',wang:'王甫',huang:'黄权','camp-base':'接应营'};
+function settledAssessment(resolution,round){
+ if(!resolution || resolution.round!==round)return null;
+ const {eligible,probability,reasons}=resolution;
+ return {eligible,probability,reasons};
+}
 export function reportInput(s){
  const report=s.lastReport,fronts=[...report.fronts];
  for(const id of new Set(s.receipts.filter(e=>e.round===s.round&&e.front).map(e=>e.front)))if(s.fronts[id]&&!fronts.some(f=>f.id===id)){const r=s.fronts[id];fronts.push({id,status:r.status,before:r.urgency,after:r.urgency,...(r.stages?{stages:r.stages.map(({id,name,status})=>({id,name,status}))}:{})});}
- return {routeVersion:s.routeVersion||'legacy',crisisModel:!!crisisAuthority(s,'fu'),successCondition:eight(s)?'all_safe':'all_home',rescueComplete:eight(s)?Object.values(s.fronts).every(f=>['safe','home'].includes(f.status)):Object.values(s.fronts).every(f=>f.status==='home'),round:s.round,pool:report.pool,fronts:fronts.map(f=>{const known=modern(s)&&f.id!=='fu'?routeAuthority(s,f.id):null;return {...f,...(!!crisisAuthority(s,'fu')?{urgency:s.fronts[f.id].urgency,...(s.routeVersion==='eight-front-20261118-v4'?{lastCrisisEvent:s.fronts[f.id].lastCrisisEvent||null}:{}),stages:s.fronts[f.id].stages?.map(({id,name,status,urgency,assessment,lastResolution})=>({id,name,status,urgency,assessment,...(s.routeVersion==='eight-front-20261118-v4'?{escapeMode:lastResolution?.outcome==='safe'?lastResolution.mode:null}:{})}))}:{}),name:NAMES[f.id],location:known?.location||{sha:'东沟、西沟',camp:'旧营',fu:'后阵'}[f.id],...(known?{speakerStates:known.speakerStates,knowledge:known.knowledge,searchVerified:known.searchVerified}: {})};}),units:report.units.map(u=>({...u,targetName:NAMES[u.target]||'接应营'})),events:s.receipts.filter(e=>e.round===s.round).map(e=>({id:e.id,front:e.front||'camp-base',text:e.text}))};
+ return {routeVersion:s.routeVersion||'legacy',crisisModel:!!crisisAuthority(s,'fu'),successCondition:eight(s)?'all_safe':'all_home',rescueComplete:eight(s)?Object.values(s.fronts).every(f=>['safe','home'].includes(f.status)):Object.values(s.fronts).every(f=>f.status==='home'),round:s.round,ended:!!report.ended,pool:report.pool,fronts:fronts.map(f=>{const known=modern(s)&&f.id!=='fu'?routeAuthority(s,f.id):null;return {...f,...(!!crisisAuthority(s,'fu')?{urgency:s.fronts[f.id].urgency,...(s.routeVersion==='eight-front-20261118-v4'?{lastCrisisEvent:s.fronts[f.id].lastCrisisEvent||null}:{}),stages:s.fronts[f.id].stages?.map(({id,name,status,urgency,assessment,lastResolution})=>({id,name,status,urgency,assessment,...(s.routeVersion==='eight-front-20261118-v4'?{escapeMode:lastResolution?.outcome==='safe'?lastResolution.mode:null,settled:settledAssessment(lastResolution,s.round)}:{})}))}:{}),name:NAMES[f.id],location:known?.location||{sha:'东沟、西沟',camp:'旧营',fu:'后阵'}[f.id],...(known?{speakerStates:known.speakerStates,knowledge:known.knowledge,searchVerified:known.searchVerified}: {})};}),units:report.units.map(u=>({...u,targetName:NAMES[u.target]||'接应营'})),events:s.receipts.filter(e=>e.round===s.round).map(e=>({id:e.id,front:e.front||'camp-base',text:e.text,...(e.kind?{kind:e.kind}:{})}))};
 }
 
 // A route's people and its dispatched units travel separately. Each line retains its source route.
@@ -34,7 +39,7 @@ function fieldLines(input){
   const events=input.events.filter(e=>e.front===front);
   if(!events.length)continue;
   const state=input.fronts.find(f=>f.id===front),units=input.units.filter(u=>u.target===front);
-  const lines=[];
+  const lines=events.filter(e=>e.kind==='first-contact').map(e=>e.text);
   if(state){
    const batches=state.stages||[];
    for(const [status,word] of [['home','已归营'],['safe','已脱险，正在归营'],['holding','尚未脱险']]){
@@ -54,29 +59,29 @@ function fieldLines(input){
    }
    const working=units.filter(u=>u.state==='active');
    if(working.length)lines.push(working.map(u=>u.name+'在当地'+u.task).join('，')+'。');
-   if(state.status==='holding'){
-    const waiting=batches.filter(g=>g.status==='holding');
-    const stalled=waiting.filter(g=>!g.assessment?.eligible||g.assessment.probability===0);
-    const possible=waiting.filter(g=>g.assessment?.eligible&&g.assessment.probability>0);
-    if(possible.length)lines.push((possible.length===waiting.length?'现有条件下仍有机会撤出':possible.map(g=>g.name).join('、')+'已有机会撤出')+'，尚在等前线回报。');
+   if(state.status==='holding'&&!input.ended){
+    const waiting=batches.filter(g=>g.status==='holding'&&g.settled);
+    const stalled=waiting.filter(g=>!g.settled.eligible||g.settled.probability===0);
+    const possible=waiting.filter(g=>g.settled.eligible&&g.settled.probability>0);
+    if(possible.length)lines.push('本轮已有撤离机会，'+possible.map(g=>g.name).join('、')+'仍未脱身。');
     if(stalled.length){
-     const reasons=stalled.flatMap(g=>g.assessment?.reasons||[]);
+     const reasons=stalled.flatMap(g=>g.settled.reasons||[]);
      const reason=reasons.find(t=>t.includes('后队伤员'))||reasons[0];
      if(reason)lines.push(reason+'。');
-     else if(stalled.some(g=>g.assessment?.eligible))lines.push('接应队已到，眼下追击太紧，还无法撤出。');
+     else if(stalled.some(g=>g.settled.eligible))lines.push('接应队已到，眼下追击太紧，还无法撤出。');
     }
    }
   }else if(front==='camp-base'){
    lines.push(input.rescueComplete?'各路需要接应的人都已脱险。':'各路军报已收齐。');
   }
   if(!lines.length)lines.push('本路尚待下一份回报。');
-  rows.push({front,lines:[...new Set(lines)],eventIds:events.map(e=>e.id)});
+  rows.push({front,lines:[...new Set(lines)],firstContact:events.some(e=>e.kind==='first-contact'),eventIds:events.map(e=>e.id)});
  }
  return rows;
 }
 function renderFieldLines(rows,leads={}){
- return rows.map(({front,lines,eventIds})=>{
-  const i=leads[front];
+ return rows.map(({front,lines,firstContact,eventIds})=>{
+  const i=firstContact?0:leads[front];
   const ordered=Number.isInteger(i)&&i>=0&&i<lines.length?[lines[i],...lines.filter((_,n)=>n!==i)]:lines;
   return {front,text:ordered.join(''),eventIds};
  });
@@ -135,7 +140,7 @@ export function validateReport(raw,input){
 }
 export async function narrateReport(s,{model,signal}={}){
  const input=reportInput(s),fallback=fallbackReport(input);
- const promptVersion=input.routeVersion==='eight-front-20261118-v4'?'2026-11-19-route-facts-v1':REPORT_PROMPT_VERSION;
+ const promptVersion=input.routeVersion==='eight-front-20261118-v4'?'2026-12-03-round-facts-v2':REPORT_PROMPT_VERSION;
  if(model===false||!input.events.length)return {paragraphs:fallback,source:'facts',promptVersion};
  try{
   const config=model?null:await modelConfig();if(!model&&!config.apiKey)return {paragraphs:fallback,source:'facts',promptVersion};

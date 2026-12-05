@@ -3,7 +3,25 @@ import assert from 'node:assert/strict';
 import {fresh,orders,previewOrders,settle,prepareSettlement,derive} from '../campaign-engine.mjs';
 import {resolveCampaignOrders} from '../.build/campaign-intent.js';
 import {narrateReport} from '../report-ai.mjs';
+import {roundBrief} from '../.build/round-brief.js';
 const order=(action,men)=>({unit:'new',target:'camp',action,men,via:'normal'});
+
+test('战报以本轮实况解释行军、部分撤出和归营，重读不更换军情',()=>{
+ const s=fresh({seed:3});
+ orders(s,[order('rescue',600),order('relieve',300)]);
+ settle(s);
+ assert.match(roundBrief(s.lastReport),/还在赶往旧营/);
+ settle(s);
+ assert.deepEqual(s.fronts.camp.stages.map(g=>g.status),['safe','holding']);
+ const brief=roundBrief(s.lastReport);
+ assert.match(brief,/张南与前队已经脱险，正在回营/);
+ assert.match(brief,/冯习与后队伤兵这一轮仍未撤出/);
+ assert.doesNotMatch(brief,/缺掩护|等人掩护|脱险率|[%％]/);
+ assert.equal(roundBrief(JSON.parse(JSON.stringify(s.lastReport))),brief);
+ settle(s);
+ assert.equal(s.fronts.camp.stages[0].status,'home');
+ assert.doesNotMatch(roundBrief(s.lastReport),/张南与前队已经脱险，正在回营/);
+});
 function supported(task,legacy=false){const s=fresh({seed:731});if(legacy){delete s.crisisRevision;for(const r of Object.values(s.fronts))delete r.crisisTuning.suppressEffect;}orders(s,[order('rescue',500),order(task,300)]);settle(s);prepareSettlement(s);return s;}
 
 test('新局同等实际兵力的压制与接替掩护不再有未说明的七折差异',()=>{
@@ -98,4 +116,18 @@ test('军报里的前队、探路队和返营的甲队都来自各自路线，AI
   assert.match(at('camp'),/张南与前队已归营/);assert.doesNotMatch(at('camp'),/甲队/);assert.match(at('fu'),/甲队.*已回营/);
   assert.match(at('wang'),/王甫与同行伤员尚未脱险/);assert.match(at('wang'),/第2队（探查撤路）正返回营中/);
  }
+});
+test('实际试玩军令可按一路护送，找人和受救前后队不凭空增加任务或队号',()=>{
+ const auto={unit:'auto',target:'auto'},units={'2':{men:350}};
+ for(const [text,target,men] of [
+  ['新派500人护送马良及随行人员，跟随驿卒找人。','ma',500],
+  ['新编400人赴旧营护送冯习和张南两队撤回接应营。','camp',400]
+ ]){
+  const [result]=resolveCampaignOrders(text,auto,units,true);
+  assert.equal(result.unit,'new');assert.equal(result.target,target);
+  assert.equal(result.action,'rescue');assert.equal(result.men,men);
+ }
+ assert.equal(resolveCampaignOrders('派100人跟随驿卒找人',auto,units,true)[0].action,'scout');
+ assert.throws(()=>resolveCampaignOrders('派500人先探路再护送马良',auto,units,true));
+ assert.equal(resolveCampaignOrders('第二队护送冯习和张南两队',auto,units,true)[0].unit,'2');
 });

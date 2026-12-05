@@ -40,3 +40,38 @@ test('成功生成的正文保存到结报，读取与重看不重新生成',asy
  const n=await narrateReport(s,{model:async request=>{input=request.input;return {paragraphs:[{front:'sha',text:'接应队还在往沙摩柯所在处赶，尚未与前线会合。',eventIds:[input.events[0].id]}]};}});
  assert.equal(n.source,'model');assert.equal(input.units.find(u=>u.id==='2').state,'marching');
 });
+test('八路新局的五名报信人先开口，军报排序与无模型模式都保留原话',async()=>{
+ const s=currentFresh({seed:712});
+ const seen=[];
+ for(let round=1;round<=5;round++){
+  settle(s);
+  const arrivals=s.receipts.filter(e=>e.round===round && e.kind==='first-contact');
+  for(const model of [false,async({input})=>({leads:Object.fromEntries(input.map(row=>[row.front,row.lines.length-1]))})]){
+   const report=await narrateReport(s,{model});
+   for(const arrival of arrivals){
+    const {text}=report.paragraphs.find(p=>p.front===arrival.front);
+    assert.ok(text.startsWith(arrival.text));
+    assert.equal(text.split(arrival.text).length,2);
+   }
+  }
+  seen.push(...arrivals.map(e=>[round,e.front]));
+ }
+ assert.deepEqual(seen.sort(),[[2,'cheng'],[2,'ma'],[2,'wang'],[4,'du'],[4,'huang']]);
+});
+
+test('收兵军报不再预告撤离，行军时同轮的追击仍能从摘要读到',async()=>{
+ const s=currentFresh({seed:33});
+ const {roundBrief}=await import('../.build/round-brief.js');
+ for(let round=1;round<=8;round++){
+  if(round===7)orders(s,[{unit:'new',target:'fu',action:'rescue',men:500,via:'normal'}]);
+  settle(s);
+  if(round===7){
+   const brief=roundBrief(s.lastReport);
+   assert.ok(brief.includes(s.fronts.fu.lastCrisisEvent.text));
+   assert.match(brief,/尚未接到傅肜/);
+  }
+ }
+ assert.equal(s.ended,true);
+ assert.equal(s.fronts.fu.status,'holding');
+ for(const p of (await narrateReport(s,{model:false})).paragraphs)assert.doesNotMatch(p.text,/仍有机会撤出|尚在等前线回报|已有机会撤出/);
+});

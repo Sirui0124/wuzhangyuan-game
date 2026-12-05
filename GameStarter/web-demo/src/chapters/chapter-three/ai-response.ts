@@ -1,5 +1,6 @@
 import type { GameApiRequest, GameApiResponse } from '../../../../assets/scripts/GameApi';
 import type { JietingEvaluationRequest, JietingJudgment } from './ai-contracts';
+import { mentionsTroopCount } from './persuasion';
 
 type Responder = { respond(request: GameApiRequest, signal?: AbortSignal): Promise<GameApiResponse> };
 const checks = ['consistent', 'grounded', 'uncertainty', 'noNewRequirements', 'noOrders'] as const;
@@ -95,6 +96,8 @@ function acceptsAudit(audit: any, j: JietingJudgment, request: JietingEvaluation
 export async function reviewJietingReply(j: JietingJudgment, request: JietingEvaluationRequest, signal: AbortSignal, api: Responder): Promise<JietingJudgment> {
     if (j.special) return j;
     signal.throwIfAborted();
+    if (j.phase === 'reinforcement' && j.status === 'final' && (mentionsTroopCount(j.response) || /(?:余部|余下的兵|其余人马).{0,12}(?:尽|全|都|下山|下坡)/u.test(j.response)))
+        return { ...j, response: safeJietingReply(j), responseOrigin: 'review-fallback' };
     try {
         const result = await api.respond({ text: jietingReplyAuditPrompt(j, request), temperature: 0 }, signal);
         signal.throwIfAborted();

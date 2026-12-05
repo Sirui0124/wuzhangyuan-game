@@ -21,7 +21,7 @@ export function initCrisis(s,{version='v4'}={}){
  s.crisisEvents=[];s.crisisRevision='20261119-difficulty-probability';
  // Each new campaign saves its curve so resuming a previous game keeps its original odds.
  const exponent={easy:1.25,normal:2.5,hard:4}[s.difficulty];
- s.routeVersion=CRISIS_VERSION;s.crisisRules={certainBelow:10,impossibleAbove:42,exponent,pressureScale:1,lossScale:1};
+ s.routeVersion=CRISIS_VERSION;s.crisisRules={routeTactics:1,certainBelow:10,impossibleAbove:42,exponent,pressureScale:1,lossScale:1};
  for(const [id,r] of Object.entries(s.fronts)){
   delete r.progress;delete r.work;delete r.executions;delete r.tuning;
   r.crisisTuning={...structuredClone(CRISIS_CONFIG[id]),suppressEffect:1};r.pressure=0;r.eventOffset=0;
@@ -34,16 +34,35 @@ export function initCrisis(s,{version='v4'}={}){
 const strength=(s,id,task)=>Object.values(s.units).filter(u=>u.state==='active'&&u.target===id&&u.task===task).reduce((n,u)=>n+u.men,0);
 // Older saved v4 tuning omitted this field and keeps its original 70% effect.
 export function coverStrength(s,id){const factor=s.routeVersion===CRISIS_VERSION?(s.fronts[id]?.crisisTuning?.suppressEffect??.7):.7;return strength(s,id,'relieve')+factor*strength(s,id,'suppress');}
-export function crisisProbability(value,rules){
+export function crisisProbability(value,rules,exponent=rules.exponent){
  if(value<=rules.certainBelow)return 1;
  if(value>=rules.impossibleAbove)return 0;
- return ((rules.impossibleAbove-value)/(rules.impossibleAbove-rules.certainBelow))**rules.exponent;
+ return ((rules.impossibleAbove-value)/(rules.impossibleAbove-rules.certainBelow))**exponent;
+}
+// New campaigns keep these route-specific advantages in their saved rules.
+function routeRelief(id, stage, route, escortRatio, coverRatio) {
+ if (escortRatio <= 0) return 0;
+ switch (id) {
+  case 'cheng':
+   return stage.id === 'wounded' ? 12 * escortRatio : 12 * coverRatio;
+  case 'wang':
+   return route.responseFacts?.scout && route.located ? 16 * escortRatio : 0;
+  case 'du':
+   return route.passageReady ? 18 * Math.min(escortRatio, coverRatio) : 0;
+  case 'huang':
+   return stage.id === 'rear' && route.stages[0].status !== 'holding' ? 24 * escortRatio : 0;
+  default:
+   return 0;
+ }
 }
 export function refreshCrisis(s){
  if(legacy.crisis(s))return legacy.refreshCrisis(s);
  if(!crisis(s))return;
  for(const [id,r] of Object.entries(s.fronts)){
   const cfg=r.crisisTuning,escort=strength(s,id,'rescue'),cover=coverStrength(s,id);
+  const coverRatio=Math.min(1,cover/cfg.cover);
+  const {exponent,uncoveredEscortExponent=exponent}=s.crisisRules;
+  const escortExponent=exponent+(uncoveredEscortExponent-exponent)*(1-coverRatio);
   r.deployment={escort,cover:Math.round(cover),escortReference:cfg.escort,coverReference:cfg.cover};
   const known=id==='sha'?r.searchVerified:id==='ma'||id==='wang'?r.located&&r.notified:id==='cheng'||id==='huang'?r.boatReady:id==='du'?r.passageReady:r.scouted;
   const f=s.facts,reasons=[];
@@ -52,7 +71,10 @@ export function refreshCrisis(s){
   const eligible=escort>0&&(id==='fu'||id==='camp'||!!known);
   const organized=['sha','ma'].includes(id)&&r.localOrganization?.retreatVerified&&r.localOrganization?.mobileGroup;
   const autonomousConditions=organized&&!escort;
-  const components={base:cfg.base,pressure:r.pressure,event:r.eventOffset||0,organization:organized?-Math.max(0,r.localOrganization.relief-cfg.escortRelief*Math.min(1.25,escort/cfg.escort)):0,escort:-cfg.escortRelief*Math.min(1.25,escort/cfg.escort),cover:-cfg.coverRelief*Math.min(1,cover/cfg.cover),knowledge:known?-cfg.knowledge:0,cooperation:id==='camp'&&r.planAccepted?-8:0};
+  const ratio=escort/cfg.escort;
+  const escortFactor=Math.min(1,ratio)+Math.min(.25,Math.max(0,ratio-1)*(s.crisisRules.extraEscortFactor??1));
+  const escortRelief=cfg.escortRelief*escortFactor;
+  const components={base:cfg.base,pressure:r.pressure,event:r.eventOffset||0,organization:organized?-Math.max(0,r.localOrganization.relief-escortRelief*(1-(s.crisisRules.organizedEscortShare??0))):0,escort:-escortRelief,cover:-cfg.coverRelief*coverRatio,knowledge:known?-cfg.knowledge:0,cooperation:id==='camp'&&r.planAccepted?-8:0};
   if(id==='fu'){
    components.truth=f.liubeiAliveVerified?-8:0;components.resolve=f.withdrawalAccepted?-20:0;
    components.duty=f.liubeiSafeConfirmed?-18:0;components.route=f.alternateRouteOpen?-20:f.routeScouted?-10:0;
@@ -65,6 +87,10 @@ export function refreshCrisis(s){
   if(r.status!=='holding')reasons.length=0;
   for(const [index,st] of r.stages.entries()){
    const parts={...components,batch:index>0&&id!=='sha'?5:0};
+   if(s.crisisRules.routeTactics===1){
+    const relief=routeRelief(id,st,r,Math.min(1,ratio),coverRatio);
+    if(relief>0)parts.routeTactic=-relief;
+   }
    const urgency=st.status==='holding'?Math.max(1,Math.min(100,Math.round(Object.values(parts).reduce((a,b)=>a+b,0)))):0;
    // A resolved batch has zero urgency, but that must not grant a fresh escape
    // opportunity or leak autonomous eligibility to a still-trapped batch.
@@ -73,11 +99,16 @@ export function refreshCrisis(s){
    const batchReady=awaiting&&((eligible&&(id!=='camp'||index===0||cover>0))||autonomousEligible);
    const mode=autonomousEligible?'autonomous':batchReady?'escorted':'blocked';
    const batchReasons=id==='camp'&&index>0&&!cover?[...reasons,'后队伤员尚无实际掩护']:reasons;
-   st.urgency=urgency;st.assessment={urgency,mode,autonomousEligible,eligible:st.status==='holding'&&batchReady&&r.status!=='locked',probability:st.status==='holding'&&batchReady&&r.status!=='locked'?crisisProbability(urgency,s.crisisRules):0,reasons:st.status==='holding'?[...batchReasons]:[],components:parts};
+   const probability=batchReady?crisisProbability(urgency,s.crisisRules,mode==='escorted'?escortExponent:exponent):0;
+   st.urgency=urgency;st.assessment={urgency,mode,autonomousEligible,eligible:st.status==='holding'&&batchReady&&r.status!=='locked',probability,reasons:st.status==='holding'?[...batchReasons]:[],components:parts};
   }
   r.urgency=Math.max(...r.stages.map(x=>x.urgency));
   r.assessment={urgency:r.urgency,mode:r.stages.some(x=>x.assessment.mode==='autonomous')?'autonomous':r.stages.some(x=>x.assessment.mode==='escorted')?'escorted':'blocked',autonomousEligible:r.stages.some(x=>x.assessment.autonomousEligible),eligible:r.stages.some(x=>x.assessment.eligible),probability:r.stages.some(x=>x.status==='holding')?Math.min(...r.stages.filter(x=>x.status==='holding').map(x=>x.assessment.probability)):0,reasons,components};
  }
+}
+export function applyUnresolvedPressure(s,id){
+ const r=s.fronts[id];
+ if(effectiveResponse(s,id))r.pressure=Math.min(20,r.pressure+r.crisisTuning.pressure*(s.crisisRules.pressureScale??{easy:.5,normal:1,hard:1.5}[s.difficulty]));
 }
 export function settleCrisis(s,random,receipt,selections=[]){
  if(legacy.crisis(s))return legacy.settleCrisis(s,random,receipt);
@@ -87,7 +118,7 @@ export function settleCrisis(s,random,receipt,selections=[]){
  for(const [id,r] of Object.entries(s.fronts)){
   if(r.status!=='holding')continue;
   // One encounter draw per route. Ready groups can leave together; no minimum turns.
-  const draw=r.stages.some(st=>st.assessment.eligible)?random(s):null;
+  const draw=r.stages.some(st=>st.assessment.eligible)?random(s,'escape',id):null;
   for(const st of r.stages){
    if(st.status!=='holding')continue;
    const a=structuredClone(st.assessment),safe=a.eligible&&draw<a.probability;
@@ -98,7 +129,7 @@ export function settleCrisis(s,random,receipt,selections=[]){
   if(draw===null)receipt(s,'接应条件尚未落实，受困人员仍在原处等待。',id);
 
   if(r.stages.every(x=>x.status!=='holding')){r.status='safe';r.safeRound=s.round;r.urgency=0;}
-  else if(effectiveResponse(s,id))r.pressure=Math.min(20,r.pressure+r.crisisTuning.pressure*(s.crisisRules.pressureScale??{easy:.5,normal:1,hard:1.5}[s.difficulty]));
+  else applyUnresolvedPressure(s,id);
   if(id==='fu'){
    const a=r.stages[0].lastResolution,safe=r.status==='safe';
    s.core.status=r.status==='safe'?'safe':'holding';s.core.round=s.round;s.core.revision++;s.core.pressure=r.pressure;
@@ -109,13 +140,16 @@ export function settleCrisis(s,random,receipt,selections=[]){
 }
 
 // These are verified one-time local capabilities, not accumulated progress.
-export function recordCrisisArrival(s,id,task,receipt=()=>{}){
+export function recordCrisisArrival(s,id,task,receipt=()=>{},men=0){
  if(s.routeVersion!==CRISIS_VERSION||!s.fronts[id])return;
  const r=s.fronts[id];
  if(['scout','verify','signal'].includes(task)){r.responseFacts??={};if(!r.responseFacts[task]){r.responseFacts[task]=true;r.lastResponseRound=s.round;}}
- if(!['sha','ma'].includes(id)||!['scout','rescue'].includes(task)||r.localOrganization)return;
+ if(!['sha','ma'].includes(id)||!['scout','rescue'].includes(task))return;
+ const scoutBonus=task==='scout'?(s.crisisRules.scoutBonus??0)*Math.min(1,Math.max(0,(men-100)/100)):0;
+ const relief=(id==='sha'?45:55)+scoutBonus;
+ if(r.localOrganization){if(scoutBonus)r.localOrganization.relief=Math.max(r.localOrganization.relief,relief);return;}
  const verified=id==='sha'?r.searchVerified:r.located&&r.notified&&r.scouted;
  if(!verified)return;
- r.localOrganization={retreatVerified:true,mobileGroup:true,verifiedRound:s.round,relief:id==='sha'?45:55};
+ r.localOrganization={retreatVerified:true,mobileGroup:true,verifiedRound:s.round,relief};
  receipt(s,id==='sha'?'已经联系上的部众仍能自行行进，退路也已核实；未找到的人仍不作获救计算。':'马良与随员已收到撤军消息，退路核实可走，随员能自行整队撤离。',id);
 }

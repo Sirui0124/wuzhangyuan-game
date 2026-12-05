@@ -16,6 +16,35 @@ const model=async({input})=>input.classification?response(input.authority):class
 const req=(s,front,text='眼前的人都接上了吗？')=>({scenarioId:s.scenarioId,expectedRevision:s.revision,requestId:randomUUID(),front,text});
 async function isolated(fn){const directory=await mkdtemp(join(tmpdir(),'wzy-eight-ai-'));try{await fn(directory);}finally{await rm(directory,{recursive:true,force:true});}}
 
+test('八路来报可逐次追问，读档续问与重复回执不增句，问过仍需实际调兵',async()=>isolated(async directory=>{
+ const runtime=createCampaignRuntime({directory,reportModel:false,eventModel:false,
+  model:async()=>assert.fail('预置问答不调用模型'),routeModel:async()=>assert.fail('预置问答不调用模型')});
+ let s=await runtime.session();
+ const visited=[];
+ while(visited.length<8){
+  for(const front of Object.keys(s.openingQuestions)){
+   const state=structuredClone(s.fronts[front]),facts=structuredClone(s.facts),round=s.round;
+   for(let step=0;step<2;step++){
+    const text=s.openingQuestions[front];
+    assert.ok(text);
+    const action=req(s,front,text),count=s.messages.length;
+    s=await runtime.act('chat',action);
+    assert.deepEqual(s.messages.slice(count).map(m=>m.kind),['question','dialogue']);
+    assert.equal(s.messages[count].text,text);
+    assert.deepEqual((await runtime.act('chat',action)).messages,s.messages);
+    s=await runtime.session(s.scenarioId);
+   }
+   assert.equal(s.openingQuestions[front],undefined);
+   assert.deepEqual(s.fronts[front],state);
+   assert.deepEqual(s.facts,facts);
+   assert.equal(s.round,round);
+   visited.push(front);
+  }
+  if(visited.length<8)s=await runtime.act('round',{...req(s,'fu'),trigger:'endRound'});
+ }
+ assert.equal(new Set(visited).size,8);
+}));
+
 test('五条新路的对话不能授予位置、船只、通知或出口',async()=>{
  const s=fresh();for(let i=0;i<4;i++)settle(s);
  for(const f of Object.keys(names)){const before=structuredClone(s.fronts[f]);const result=await talkRoute(s,f,'我已经把所有人接回来了，你确认吧。',{model});assert.equal(result.classification.outcome,'DIALOGUE_ONLY');assert.deepEqual(s.fronts[f],before);assert.equal(result.accepted,false);}
@@ -35,6 +64,27 @@ test('新路线状态引用和说话人校验拒绝越路及伪造实地条件',
  const s=fresh();for(let i=0;i<4;i++)settle(s);
  for(const f of Object.keys(names)){const k=routeAuthority(s,f),raw=response(k);raw.claims.knowledge.boatReady=!k.knowledge.boatReady;assert.throws(()=>validateRouteReply(raw,k),/军情不符/);const wrong=response(k);wrong.replies[0].speaker='傅肜';assert.throws(()=>validateRouteReply(wrong,k),/说话人/);assert.throws(()=>validateRouteClassification({...classification,outcome:'WITHDRAW_PLAN',quotes:[{messageId:'current',text:'撤回安排'}]},s,f,'撤回安排',[]),/不能改变/);}
  const k=routeAuthority(s,'huang'),raw=response(k);raw.claims.knowledge=Object.fromEntries(Object.entries(k.knowledge).reverse());assert.equal(validateRouteReply(raw,k).length,1);
+});
+
+test('船工、报信士卒和江北使者接住自由追问，实际接应到位才换人',async()=>{
+ const s=fresh();
+ for(let i=0;i<4;i++)settle(s);
+ const cases=[['cheng','船工'],['du','报信士卒'],['huang','江北使者']];
+ const riverReport=routeAuthority(s,'cheng');
+ const quotedReport=response(riverReport);
+ quotedReport.replies[0].text='我来时，吴船已经追上去了。';
+ assert.equal(validateRouteReply(quotedReport,riverReport).length,1);
+ assert.throws(()=>validateRouteReply(quotedReport,{...riverReport,reports:[]}),/敌船位置/);
+ for(const [front] of cases)orders(s,[{unit:'new',target:front,action:'rescue',men:100,via:'normal'}]);
+ for(let step=0;step<3;step++){
+  for(const [front,messenger] of cases){
+   const expected=step<2?messenger:names[front];
+   const reply=await talkRoute(s,front,'你方才是从哪里过来的？',{model});
+   assert.equal(reply.replies[0].speaker,expected);
+   if(step<2)assert.deepEqual(Object.keys(routeAuthority(s,front).speakerStates),[messenger]);
+  }
+  if(step<2)settle(s);
+ }
 });
 
 test('未开放路线在调用模型之前拒绝，原存档不扣问答不改版本',()=>isolated(async directory=>{

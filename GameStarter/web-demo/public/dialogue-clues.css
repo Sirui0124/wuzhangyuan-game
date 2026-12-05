@@ -96,4 +96,3 @@
 /* Short viewports must scroll the conversation instead of sliding it beneath the HUD. */
 :root[data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace { justify-content:safe flex-end; overflow-y:auto; }
 :root[data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace > .workspace-layout { inset:auto !important; flex-shrink:0; }
-:root[data-ui-theme=xuan] #game-root .workspace-screen.expression-workspace.has-deployment .jieting-deployment { position:relative; inset:auto; transform:none; width:min(1180px,calc(100% - 48px)); flex-shrink:0; margin:0 auto 20px; max-height:none; }

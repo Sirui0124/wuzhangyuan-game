@@ -4,6 +4,7 @@ export type Order={unit:string;action:Action;target:Front|null;men?:number;unitN
 export type Address={unit:string;target:Front|'auto'};
 export const names:Record<Front,string>={sha:'沙摩柯',camp:'冯习 · 张南',fu:'傅肜',ma:'马良',cheng:'程畿',du:'杜路 · 刘宁',wang:'王甫',huang:'黄权'};
 export const tasks:Record<Action,string>={rescue:'接应护送',relieve:'接替断后',suppress:'压制追兵',scout:'探查撤路',verify:'核实刘备消息',signal:'传撤离信号',retreat:'撤回接应营',hold:'原地待命',rest:'原地休整'};
+export function statusText(status:string){return status==='home'?'已归营':status==='safe'?'已脱险 · 返程中':status==='locked'?'尚未联络':'尚未脱险';}
 export function batchName(front:Front,stage:{id:string;name:string},verified?:boolean|null){
  return front==='sha'&&stage.id==='clans'&&verified===false?'失散的部众':stage.name;
 }
@@ -38,7 +39,7 @@ export function resolveCampaignOrders(text:string,address:Address,units:Record<s
      else if(/旧部|弟兄|死守|牺牲/.test(extra))errand='bear_witness';
      if(errand)command=pair[1];
     }
-    command=command.replace(/(?:跟着|跟随|随|让)?驿卒/g,'马良').replace(/(?:送去|送达|传达|送|带去|带上)(?:撤军令|撤令|撤军消息)|查清(?:归路|退路)|找马良|找人|寻人/g,m=>m.includes('马良')?'寻找马良':'探路');
+    command=command.replace(/(?:跟着|跟随|随|让)?驿卒/g,'马良').replace(/(?:送去|送达|传达|送|带去|带上)(?:撤军令|撤令|撤军消息)|查清(?:归路|退路)|找马良|找人|寻人/g,m=>m.includes('马良')?'寻找马良':m==='找人'||m==='寻人'?'寻找':'探路');
    }
    const order=parseClause(command,address,units);
    if(errand)order.errand=errand;
@@ -48,10 +49,12 @@ export function resolveCampaignOrders(text:string,address:Address,units:Record<s
  });
 }
 function parseClause(c:string,address:Address,units:Record<string,{men:number;name?:string}>):Order{
-  const matches=[...c.matchAll(/(?:第\s*([\d一二两三四五六七八九十百]+)\s*(?:支)?队|队伍?\s*([\d一二两三四五六七八九十百]+)|([\d一二两三四五六七八九十百]+)队)/g)];
+  // The two rescued groups at the old camp are passengers, not the issuing unit.
+  const unitText=c.replace(/(冯习|张南|前后)两队/g,'$1');
+  const matches=[...unitText.matchAll(/(?:第\s*([\d一二两三四五六七八九十百]+)\s*(?:支)?队|队伍?\s*([\d一二两三四五六七八九十百]+)|([\d一二两三四五六七八九十百]+)队)/g)];
   const named=/甲队/.test(c)?Object.entries(units).find(([,u])=>u.name==='甲队')?.[0]:undefined;if(/甲队/.test(c)&&!named)throw Error('当前没有甲队；旧局可按原队号调度，新开营救使用甲队500人配置。');
   // A count after 队伍 (队伍100人) describes headcount, not unit 100.
-  const unitMatches=matches.filter(m=>!m[2]||!/^\s*(?:人|名|兵)/.test(c.slice(m.index!+m[0].length)));
+  const unitMatches=matches.filter(m=>!m[2]||!/^\s*(?:人|名|兵)/.test(unitText.slice(m.index!+m[0].length)));
   const newUnit=/(?:新增|新建|新编|新组建|组建)(?:一支|一队)?(?:队伍|队)?/.test(c);
   const ids=[...new Set([...unitMatches.map(m=>String(numeral(m[1]||m[2]||m[3]))),...(named?[named]:[]),...(newUnit?['new']:[])])];if(ids.length>1)throw Error('每句话请只安排一队，多个队伍用分号分开。');
   let unit=ids[0]||address.unit;if(unit==='auto')unit='new';

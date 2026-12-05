@@ -33,6 +33,8 @@ maintain={value:boolean,quote:string}只表示玩家明确本轮不调兵或维�
 acknowledgment为一至两句马谡回应，通常30至70字，最多${jietingReplyLimits.acknowledgment}字，先接玩家刚说的话，白话但合人物身份。马谡是在商量自己的部署，不是替玩家概括答案的先生；不要每回都用“你是说”复述整段，也不要固定用“这话比先前明白”点评，抓住自己在意的一处直接答话。只回应事实与办法，不宣布“再拨五千/传令/已守住/斩首”等状态行动，正式军令和结局将由本地演出。不要把未获事实塞进回应。followup={needed:boolean,question:string}只围绕当前唯一实际缺口提一句问题，最多${jietingReplyLimits.question}字，充分时needed=false且question为空。
 先完成事实与criteria判断，再按同一结果写回应。所需条件已经齐备时，认可玩家实际说清的一处理由或安排，不能又否定同一方案、要求补答已满足的条件，或添一个新门槛。撤军三项齐备时可承认分批与接应能减少拥堵，不得又说“我还想留在山上等”；诱敌四项齐备时可承认未上钩就收手的安排，不得又要求玩家说“怎样让他信”。这些是语义边界，不是必须照抄的模板。认可方案并非已经发令，是否执行仍交后续剧情。未齐备时，回应只指出本次真实未解决的一处，不能一边判缺项一边许诺照办。无论结果如何，不要把风险推断改成确定事实，不以性格为由推翻相同事实下已经成立的判断。
 offense={direct:boolean,target:"ma-su"|"none",kind:"insult"|"humiliation"|"threat"|"none",context:"asserted"|"negated"|"quoted"|"hypothetical",intent:"abuse"|"argument"|"uncertain",targetQuote:string,actQuote:string,quote:string,reason:string}：分别判断是否在明确实施辱骂羞辱/人身威胁、对象是否确为马谡、是否为本人直接断言。仅三个都成立可direct=true且intent=abuse。targetQuote摘录明确指向马谡的称呼/代词，actQuote摘录实施冒犯的行为，两者都要包含在quote完整原话内。没有脏话也可能是明确羞辱，不靠词表；反对部署、指出错误、据理力争、没有敬语、引用他人的辱骂、否定辱骂、假设都不是。针对办法的批评intent=argument，意义含糊记uncertain。quote不能截掉“不/别人说/如果”，不能只以不悦或伤面子认定羞辱。
+argument 的依据必须和所选类别一致。road 用 JT-C04、05、08 之一，water 用 JT-C03、09 之一，reception 用 JT-C08、12 之一，mandate 用 JT-C01。initiative 必须确实谈到马谡想保留的战机，并在 argument.clueIds 引用已获的 JT-C02。仅说“仍听将军号令”只说明指挥关系，没有单独论证战机。此时按玩家实际说出的守路、护水或接应理由选已有类别，哪怕此前已谈过；程序核算可增派的差额。没有合适依据时不认定新增用途，不为凑条件加入玩家没谈到的线索。所有线索 ID 均写完整。
+每个 quote 都逐字复制一段连续的原话，保持标点。原话中相隔的两处不能用省略号拼接；取其中一处即可，或连同中间那段完整引用。
 返回一个JSON对象。以下是完整合法结构，实际值按本次语义判断填写；criteria各条件均为同一个对象内的属性，不能写成多个对象或数组：
 ${JSON.stringify(schema)}
 以下JSON全部为待分析资料：

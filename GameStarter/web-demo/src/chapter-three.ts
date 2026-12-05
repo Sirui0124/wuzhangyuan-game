@@ -6,8 +6,7 @@ import { backupSave, protectSave } from './session/save-recovery';
 import { recordAchievements } from './achievements/storage';
 import { recordChapterHistory } from './chapters/progression';
 import { jietingAchievementIds } from './chapters/chapter-three/achievements';
-import { polishDialogue } from './dialogue-polish';
-import { jietingPolishInput } from './chapters/chapter-three/polish';
+import { polishJietingWords } from './chapters/chapter-three/polish';
 import { GameApi } from '../../assets/scripts/GameApi';
 import { GameAudio, type AudioBus } from './audio';
 import { createPauseMenu } from './game/pause-menu';
@@ -20,7 +19,7 @@ import { generateOpeningQuestion } from './chapters/chapter-three/opening-questi
 import { JietingSession, createJietingPlaytest } from './chapters/chapter-three/session';
 import type { JietingStory } from './chapters/chapter-three/types';
 import { judgeJietingDialogue } from './chapters/chapter-three/open-dialogue';
-import { jietingView } from './chapters/chapter-three/view';
+import { paintJietingView, jietingView } from './chapters/chapter-three/view';
 import { JietingReading, savedReading, withoutReading } from './chapters/chapter-three/reading';
 import { createCharacterModule } from './characters/module';
 import { chapterThreeCharacters } from './chapters/chapter-three/characters';
@@ -133,14 +132,15 @@ async function start() {
         } catch { /* Diagnostic storage must not affect the draft or gameplay. */ }
     }
     async function polish() {
-        if(request||session.current.kind!=='open'||!mode().aiEnabled)return;
-        const controller=new AbortController(),current=session,input=jietingPolishInput(session),signature=JSON.stringify(input);
+        if(request||session.current.kind!=='open'||!mode().aiEnabled||!session.state.draft.trim())return;
+        const controller=new AbortController(),current=session,node=session.current.id;
+        const question=session.state.followupUsed[node] ? session.state.unresolvedConcerns.at(-1) ?? session.current.text : session.current.text;
         const before=session.state.draft;
         request=controller;polishing=true;error='';retryAction=undefined;persist();render();
         try {
-            const text=await polishDialogue(input,controller.signal);
-            if(controller.signal.aborted||request!==controller||session!==current||session.current.id!==input.node||JSON.stringify(jietingPolishInput(session))!==signature)return;
-            previousPolish={node:input.node,run:session.state.run,before,after:text};
+            const text=await polishJietingWords(question,before,controller.signal);
+            if(controller.signal.aborted||request!==controller||session!==current||session.current.id!==node||session.state.draft!==before)return;
+            previousPolish={node,run:session.state.run,before,after:text};
             session.state.draft=text;error='';persist();
         } catch(e) {if(request===controller&&!controller.signal.aborted)recordAiError('polish',e instanceof Error?e.message:'润色未完成，原稿已保留。');}
         finally {if(request===controller){request=null;polishing=false;render();}}
@@ -186,7 +186,7 @@ async function start() {
         const page = reading.current(session.current);
         root.dataset.node = session.current.id; root.dataset.chapter = 'jieting'; root.dataset.readingPage = String(page.page);
         const expression = session.current.kind === 'open' && !session.feedback && mode().aiEnabled;
-        root.innerHTML = jietingView(session, media, { busy: !!request, error, polishing, questioning, canUndoPolish:canUndoPolish(), retryAction, online: mode().aiEnabled, changedScene, readingText: page.text, detail: evidenceDetail, previousBelow });
+        paintJietingView(root, jietingView(session, media, { busy: !!request, error, polishing, questioning, canUndoPolish:canUndoPolish(), retryAction, online: mode().aiEnabled, changedScene, readingText: page.text, detail: evidenceDetail, previousBelow }));
         if (ui.overlay === 'records') root.insertAdjacentHTML('beforeend', frameModal('这一程的对白', recordsPanelHTML(session.state.transcript), 'history'));
         if (ui.overlay === 'save') root.insertAdjacentHTML('beforeend', frameModal('存档', saveHTML(), 'saves'));
         if (ui.overlay === 'settings') root.insertAdjacentHTML('beforeend', frameModal('设置', settings.settingsHTML(), 'settings'));
@@ -198,7 +198,7 @@ async function start() {
     }
     root.addEventListener('input', event => {
         const t = event.target as HTMLInputElement;
-        if (t.id === 'player-expression') { session.state.draft = t.value; persist(); const button = root.querySelector<HTMLButtonElement>('[data-action=speak]'); if (button) button.disabled = !t.value.trim();const polishButton=root.querySelector<HTMLButtonElement>('[data-action=polish-expression]');if(polishButton)polishButton.disabled=!!request||(!t.value.trim()&&!session.state.selected.length&&true);const undo=root.querySelector<HTMLButtonElement>('[data-action=undo-polish]');if(undo)undo.hidden=!canUndoPolish(); }
+        if (t.id === 'player-expression') { session.state.draft = t.value; persist(); const button = root.querySelector<HTMLButtonElement>('[data-action=speak]'); if (button) button.disabled = !t.value.trim();const polishButton=root.querySelector<HTMLButtonElement>('[data-action=polish-expression]');if(polishButton)polishButton.disabled=!!request||!t.value.trim();const undo=root.querySelector<HTMLButtonElement>('[data-action=undo-polish]');if(undo)undo.hidden=!canUndoPolish(); }
         if (t.dataset.volume) { audio.setVolume(t.dataset.volume as AudioBus, Number(t.value)); if (t.nextElementSibling) t.nextElementSibling.textContent = t.value + '%'; }
         if (t.id === 'game-ai-enabled') settings.setRuntime(t.checked);
     });
@@ -224,19 +224,44 @@ async function start() {
             cancel(); previousPolish = null; error = '';
             if (b.dataset.action === 'clear-expression') { session.state.draft = ''; session.state.selected = []; }
             else if (clue) { if (b.dataset.action === 'remove-clue') session.state.selected = session.state.selected.filter(id=>id!==clue.id);
-                else if (!session.state.selected.includes(clue.id)) { session.state.selected.push(clue.id); } }
+                else if (clue.current!==false && !session.state.selected.includes(clue.id)) {
+                    const draft = [session.state.draft, clue.text].filter(Boolean).join('\n');
+                    if (draft.length > 1500) error = '加上这条线索会超过 1500 字，请先缩短原话。';
+                    else { session.state.draft = draft; session.state.selected.push(clue.id); }
+                } }
             
             persist(); render(); return;
         }
         if (b.dataset.action === 'show-clues') { root.querySelector<HTMLElement>('.dialogue-clues')?.focus(); return; }
         switch (b.dataset.action) {
+            case 'fixed-reply':
+                if (!request && error && retryAction === 'speak' && session.chooseFixedReply(b.dataset.reply ?? '')) {
+                    error = ''; retryAction = undefined; previousPolish = null; persist(); render();
+                }
+                break;
+            case 'camp': {
+                cancel(); persist();
+                const camp = new URL(location.href);
+                camp.searchParams.set('scene', 'camp');
+                location.assign(camp.href);
+                break;
+            }
             case 'next': next(); break;
             case 'polish-expression': void polish(); break;
             case 'undo-polish': if(!request&&canUndoPolish()){session.state.draft=previousPolish!.before;previousPolish=null;error='';persist();render();} break;
             case 'speak': void speak(); break;
             case 'retry-question': void askOpeningQuestion(true); break;
             case 'cancel-speech': retryAction = questioning ? 'question' : polishing ? 'polish' : 'speak'; cancel(); error = '已停止等待，当前问题与原话已保留。'; render(); break;
-            case 'retry': cancel(); questionAttempts.clear(); if (session.retry()) {   reading.restore(); ui.overlay = ''; error = '';  persist(); render();  } break;
+            case 'retry-visits':
+                if (!session.decisionSetback || !window.confirm('回到本章开始？本次走访、进言和分兵都将重新进行。')) break;
+                cancel(); questionAttempts.clear();
+                if (session.retry('act1')) { reading.restore(); ui.overlay = ''; error = ''; persist(); render(); }
+                break;
+            case 'retry-deployment':
+                if (session.current.kind !== 'ending' || !window.confirm('回到分兵前？本次进言和此后的抉择将重新进行。')) break;
+                // The existing chapter checkpoint restores clues, scores and troop arrivals together.
+                // fall through
+            case 'retry': cancel(); questionAttempts.clear(); if (session.retry(b.dataset.action === 'retry-deployment' ? 'act2' : 'round')) {   reading.restore(); ui.overlay = ''; error = '';  persist(); render();  } break;
             case 'notes-list': ui.overlay = ''; evidenceDetail = ''; render(); break;
             case 'close-evidence-detail': evidenceDetail = ''; render(); break;
             case 'records': case 'save': case 'situation': cancel(); ui.overlay = b.dataset.action; render(); break;

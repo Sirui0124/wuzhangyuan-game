@@ -3,6 +3,9 @@ import { argumentSupported, argumentTopics, grantForJudgment } from './persuasio
 import type { JietingRoundRecord } from './types';
 
 const RETRY = '回应未核对完整，原话和已完成的进展已保留，请重试。';
+export class JietingCorrection extends Error {
+    constructor(readonly hint: string) { super(RETRY); }
+}
 const fail = (): never => { throw new Error(RETRY); };
 const object = (value: unknown): Record<string, any> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : fail();
 const string = (value: unknown, max: number, empty = false): string => typeof value === 'string' && value.length <= max && (empty || value.trim()) ? value : fail();
@@ -93,7 +96,7 @@ export function parseJietingJudgment(rawText: string, request: JietingEvaluation
         const check = object(checks[key]); const value = boolean(check.value);
         const quote = string(check.quote, 1500, !value), reason = string(check.reason, 240, !value);
         const evidenceIds = ids(check.evidenceIds, current);
-        if (quote && !playerTexts.some(t => t.includes(quote))) fail();
+        if (quote && !playerTexts.some(t => t.includes(quote))) throw new JietingCorrection(`criteria.${key}.quote 无法在已确认的原话中逐字找到。取一段连续原文，不能用省略号拼接。`);
         if (value && (!quote || !reason || !evidenceIds.length)) fail();
         out.criteria[key] = value;
         if (value && out.criteria.factsReliable && evidenceIds.length)
@@ -141,7 +144,10 @@ export function parseJietingJudgment(rawText: string, request: JietingEvaluation
             const a = object(raw.argument);
             if (!Object.hasOwn(argumentTopics, a.topic)) fail();
             out.argument = { topic: a.topic, quote: string(a.quote, 1500), clueIds: ids(a.clueIds, current) };
-            if (!argumentSupported(out.argument, [...current], [request.input, ...allowedReasons.filter(r => r.round === c.round).map(r => r.text)])) fail();
+            if (!argumentSupported(out.argument, [...current], [request.input, ...allowedReasons.filter(r => r.round === c.round).map(r => r.text)])) {
+                const hint = a.topic === 'initiative' ? 'initiative 需要确有战机论证且引用 JT-C02。指挥权本身不能算作战机。' : '所选主题没有已获的对应线索，或其引文不属于本次发言。';
+                throw new JietingCorrection('argument 未通过核验。' + hint + '请按原话的实际用途重新归类。已经谈过的理由仍归入原类，不可凭空补入线索。');
+            }
         } else if (['great', 'small'].includes(out.outcome) && !out.maintain) fail();
         if (out.status === 'final' && !out.special) {
             const grant = grantForJudgment(out, (c.roundResults ?? []) as JietingRoundRecord[], c.below);

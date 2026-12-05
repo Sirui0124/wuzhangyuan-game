@@ -22,7 +22,7 @@ for(const [id,heading] of Object.entries({sha:'沙摩柯',camp:'冯习、张南'
   route.status=flags.every(Boolean)?'safe':'holding';
   const panel=endingMarkup(state).split('id="ending-panel-'+id+'"')[1].split('</section>')[0];
   assert.ok(panel.includes(section.trim().split(/\r?\n\r?\n/)[1]),id+' opening');
-  assert.ok(panel.includes('<h3>此役</h3><p>'+endings[i]+'</p>'),id+' ending '+i);
+  assert.ok(panel.includes('<h3>此役结局</h3><p>'+endings[i]+'</p>'),id+' ending '+i);
  }
 }
 const partial=structuredClone(none);partial.dead=37;partial.wounded=68;

@@ -53,6 +53,11 @@ export function prepareReleaseWeb(build,target,excludedReason){
  const queue=[...keep];
  function add(n){if(all.has(n)&&!keep.has(n)){keep.add(n);queue.push(n);}}
  add('GameStarter/assets/scripts/narrative/state.js');
+ // The camp viewer selects its camera atlas at runtime using the current location.
+ for(const path of all)if(path.startsWith('jieting-camp/camp-map/')&&(path.endsWith('.webp')||path.endsWith('.mesh.gz')))add(path);
+ // Dialogue portraits resolve each actor's mesh from their name at runtime.
+ for(const path of all)if(path.startsWith('jieting-camp/art/dialogue/')&&path.endsWith('.glb'))add(path);
+ add('jieting-camp/art/viewer/LICENSE');
  function reference(raw,from){
   if(!raw||raw.startsWith('${')||/^(?:[a-z]+:|#|\?)/i.test(raw))return;
   raw=raw.split(/[?#]/)[0];if(!raw)return;

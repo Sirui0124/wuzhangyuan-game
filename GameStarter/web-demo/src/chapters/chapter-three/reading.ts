@@ -5,10 +5,10 @@ type ReadingPosition = { node: string; text: string; page: number };
 
 // Authored pauses keep each thought together and leave the source transcript intact.
 const firstPages: Record<string, string> = {
-    'JT-002': '这一次，我到了街亭。《三国演义》里，马谡不听王平的劝，偏要上山扎营，后来被魏军断了水道，街亭失守，诸葛亮挥泪斩马谡。',
-    'JT-151': '我把马谡的回话转告王平，又留在坡脚听他安排。',
+    'JT-002': '街亭。我读《三国演义》时，总替马谡可惜。他不听王平的劝，上山扎营，叫魏军断了水。街亭一失，诸葛亮只好斩他。',
+    'JT-151': '我把回话带到坡脚，听王平分派人手。',
     'JT-WATER-PROTECTED': '先前派来的兵已经按令护着取水队。',
-    'JT-184': '我把回令交给王平。他看完便叫来领队，当着我的面交代各处的人手，我也把要带回山上的话记了下来。',
+    'JT-184': '王平看过回令，叫领队当面分派人手。我记下回话。',
 };
 
 export class JietingReading {

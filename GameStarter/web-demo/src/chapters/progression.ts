@@ -78,7 +78,7 @@ export function chapterAccess(store: Store, sources = specs): Record<ChapterId, 
 /** A new campaign keeps archives but must never migrate their old access again. */
 export function startNewChapterProgress(store: Store & Pick<Storage, 'removeItem'> = localStorage, sources = specs) {
     const keys = [
-        CHAPTER_HISTORY_KEY, 'wzy:chapter-results:v1', 'wuzhang-session-films-v1',
+        CHAPTER_HISTORY_KEY, 'wzy:chapter-results:v1', 'wuzhang-session-films-v1', 'jieting-camp-session-v3', 'jieting-camp-session-v4', 'jieting-camp-session-v5',
         'wzy-yiling-opening-v1', YILING_CAMPAIGN_KEY, YILING_CAMPAIGN_KEY + '-ui',
         ...sources.flatMap(spec => [spec.saveKey, ...(spec.completedKey ? [spec.completedKey] : [])]),
     ];

@@ -23,3 +23,23 @@ test('分段结算与同步结算同seed相同结果，保存draft后继续不�
 
 test('本轮真实核实送达免无人事件，重复旧核实不能无限免压',()=>{const s=fresh({seed:17});orders(s,[O('fu','verify')]);settle(s);assert.equal(s.fronts.fu.lastResponseRound,1);assert.equal(s.crisisEvents.some(e=>e.front==='fu'),false);settle(s);assert.equal(s.crisisEvents.some(e=>e.front==='fu'&&e.round===2),true);orders(s,[O('fu','verify')]);settle(s);assert.equal(s.fronts.fu.lastResponseRound,1);assert.equal(s.crisisEvents.some(e=>e.front==='fu'&&e.round===3),true);});
 test('马良真实侦察后可在无护送在岗时自主脱险',()=>{let success;for(let seed=1;seed<=100;seed++){const s=fresh({seed});settle(s);settle(s);orders(s,[O('ma','scout')]);settle(s);assert.ok(s.fronts.ma.localOrganization);if(s.fronts.ma.status==='safe'){success=s;break;}}assert.ok(success);assert.equal(success.fronts.ma.stages[1].lastResolution.mode,'autonomous');});
+test('新局实地兵力按路线和批次生效，旧局与在途队伍保留原结算',()=>{
+ const s=fresh({seed:123});
+ for(const id of ['cheng','du','huang','wang']){
+  const r=s.fronts[id];r.status='holding';
+  Object.assign(r,{located:true,notified:true,boatReady:true,passageReady:true});
+  s.units={'1':{id:'1',state:'active',target:id,task:'rescue',men:500},'2':{id:'2',state:'marching',target:id,task:'relieve',men:300}};
+  const relief=()=>{refreshCrisis(s);return r.stages.map(st=>-(st.assessment.components.routeTactic??0)||0)};
+  const initial={cheng:[12,0],du:[0],huang:[0,0],wang:[0]};
+  assert.deepEqual(relief(),initial[id]);
+  s.units['2'].state='active';
+  if(id==='wang')recordCrisisArrival(s,id,'scout');
+  if(id==='huang')r.stages[0].status='safe';
+  const supported={cheng:[12,12],du:[18],huang:[0,24],wang:[16]};
+  assert.deepEqual(relief(),supported[id]);
+  const old=structuredClone(s);delete old.crisisRules.routeTactics;refreshCrisis(old);
+  assert.ok(old.fronts[id].stages.every(st=>!('routeTactic' in st.assessment.components)));
+  s.units['1'].state='returning';
+  assert.ok(relief().every(n=>n===0));
+ }
+});

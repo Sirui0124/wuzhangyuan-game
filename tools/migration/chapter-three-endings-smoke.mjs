@@ -1,10 +1,12 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { createStaticServer } from '../../GameStarter/web-demo/serve.mjs';
 
-const server = process.env.GAME_BASE ? null : createStaticServer();
+const directory = process.env.GAME_BASE ? null : mkdtempSync(resolve(tmpdir(),'jieting-onward-'));
+const server = directory ? createStaticServer({commandOptions:{directory,choicesModel:false}}) : null;
 if (server) await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const base = process.env.GAME_BASE || `http://127.0.0.1:${server.address().port}`;
 const out = resolve(process.env.CH3_ENDINGS_OUTPUT || 'outputs/chapter-three-integration-20261026/browser-endings');
@@ -79,12 +81,49 @@ async function runCase(name, choices, exercise) {
 }
 
 try {
+    await runCase('fixed-plan-and-rear-party-refusals', {'JT-ROUTE-CHOICE':'JT-O229','JT-LURE-RETRY':'lure-guard'}, async ({page,saved,walk,advance})=>{
+        await walk('JT-LURE-RETRY');
+        assert.match(await page.locator('.jieting-setback').innerText(),/王平/);
+        assert.equal(await page.locator('[data-option="lure-revise"]').count(),0);
+        await walk('JT-LAST-TASK');
+        await advance('JT-O250');
+        await walk('JT-267');
+        await walk('JT-LAST-TASK');
+        assert.equal(await page.locator('[data-option="JT-O250"]').count(),0);
+        assert.match(await page.locator('.jieting-setback').innerText(),/王平/);
+        assert.ok(await page.locator('[data-option="JT-O251"]').isVisible());
+        page.once('dialog',d=>d.accept());
+        await page.getByRole('button',{name:'回到本章开始'}).click();
+        assert.deepEqual((await saved()).roundResults,{});
+    });
     await runCase('hold-both', {}, async ({ page, saved, walk }) => {
         await walk('JT-END-HOLD-BOTH');
         assert.equal((await saved()).ending, 'hold-both');
         assert.match(await page.locator('body').innerText(), /马谡生还/);
         assert.equal(await page.evaluate(() => localStorage.getItem('jieting-chapter-three-completed-v1')), 'true');
         await page.screenshot({ path: resolve(out, 'hold-both.png') });
+        await page.locator('[data-action=onward]').click();
+        await page.locator('[data-chapter-onward]').click();
+        await page.locator('[data-cinema-action=skip]').click();
+        await page.frameLocator('iframe[title*="夷陵"]').locator('.army-marker').first().waitFor();
+        await page.goBack({waitUntil:'domcontentloaded'});
+        await page.locator('[data-node="JT-END-HOLD-BOTH"]').waitFor();
+    });
+    await runCase('replay-deployment', {}, async ({ page, saved, below, walk }) => {
+        await walk('JT-END-HOLD-BOTH');
+        const end = await saved();
+        page.once('dialog', dialog => dialog.dismiss());
+        await page.locator('[data-action="retry-deployment"]').click();
+        assert.equal((await saved()).ending, end.ending);
+        page.once('dialog', dialog => dialog.accept());
+        await page.locator('[data-action="retry-deployment"]').click();
+        await page.reload();
+        await page.locator('[data-node]').waitFor();
+        const replay = await saved();
+        assert.equal(replay.ending, null);
+        assert.equal(below(replay), 5000);
+        assert.deepEqual(replay.roundResults, end.checkpoints.act2.roundResults);
+        assert.equal(await page.evaluate(() => localStorage.getItem('jieting-chapter-three-completed-v1')), 'true');
     });
     await runCase('hold-masu-dies', { 'JT-R2-FIXED': 'JT-O168', 'JT-R3-FIXED': 'JT-O199' }, async ({ page, saved, below, walk }) => {
         await walk('JT-END-HOLD-MASU-DIES');
@@ -119,4 +158,5 @@ try {
 } finally {
     await browser.close();
     if (server) { server.closeAllConnections(); await new Promise(ok => server.close(ok)); }
+    if (directory) rmSync(directory,{recursive:true,force:true});
 }

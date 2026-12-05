@@ -45,7 +45,11 @@ export function grantForJudgment(j: JietingJudgment, records: JietingRoundRecord
     return reinforcementGrant(j.criteria, j.argument, records, below, !!j.maintain, j.reinforcementAssessment?.supportedTroops);
 }
 export function troopWords(n: number): string {
-    if (!Number.isInteger(n) || n < 0 || n > 5000) return n.toLocaleString('en-US');
+    if (!Number.isInteger(n) || n < 0 || n > 25000) return n.toLocaleString('en-US');
+    if (n >= 10000) {
+        const rest = n % 10000;
+        return (n >= 20000 ? '两万' : '一万') + (rest ? (rest < 1000 ? '零' : '') + troopWords(rest).replace(/^十/, '一十') : '');
+    }
     if (n === 0) return '零';
     const digits = '零一二三四五六七八九', units = ['', '十', '百', '千'];
     let result = '', zero = false;
@@ -55,4 +59,9 @@ export function troopWords(n: number): string {
         else if (result && n % 10 ** i) zero = true;
     }
     return result.startsWith('一十') ? result.slice(1) : result;
+}
+
+/** A precise headcount is supplied by the chapter, independently of generated prose. */
+export function mentionsTroopCount(text: string) {
+    return /[零〇一二两三四五六七八九十]+[百千万]|[\d０-９][\d０-９,，]*\s*(?:百|千|万|人|名|兵|卒)|\d{3,}/u.test(text);
 }

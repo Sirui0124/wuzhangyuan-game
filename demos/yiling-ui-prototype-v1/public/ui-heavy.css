@@ -337,3 +337,110 @@ header .guide-controls{flex-shrink:0}
 .compact-map:not(.map-first) .army-marker .place-label{padding:3px 8px}
 .mini-map:not(.map-first) .army-marker :is(.place-label small,.front-urgency){display:none}
 @media(max-width:740px){.command-panel,.command-panel.is-dispatch{grid-template-rows:auto minmax(28px,1fr) auto}.time-status{min-height:0;gap:2px}.army-fu .front-urgency{right:0;left:auto}}
+
+/* Shared field headquarters artwork for the opening exchanges and reports. */
+.reports:has(.opening-message) {
+  background: linear-gradient(90deg, #101610f0 12%, #131b15db 64%, #131b1588),
+    url('/art/camp-voice.webp') center 48% / cover;
+}
+#info, #reset-dialog {
+  background: linear-gradient(90deg, #172019fa 12%, #172019e8 65%, #172019ad),
+    url('/art/field-brief.webp') right center / cover;
+  color: #fff4da;
+  border-color: #897859;
+}
+#info .guide-rule { color: #e1d7bc; }
+#story-opening-heading {
+  border-inline-start: 3px solid #997746;
+  padding-inline-start: .6em;
+}
+#round-report .report-heading {
+  background: linear-gradient(90deg, #ede1c877, transparent 72%),
+    url('/art/dispatch-paper.webp') center 50% / cover;
+  text-align: start;
+  padding: 1em 5%;
+}
+#round-report .report-heading h2 { max-width: 74%; color: #30291e; }
+
+@media (orientation: landscape) and (min-width: 800px) {
+  #info, #reset-dialog, #round-report {
+    box-sizing: border-box;
+    width: min(80vw, 900px);
+    max-width: calc(100vw - 3rem);
+    max-height: calc(100dvh - 3rem);
+    overflow-y: auto;
+  }
+  #info, #reset-dialog {
+    padding: clamp(20px, 4vh, 40px) clamp(28px, 4vw, 60px);
+  }
+  #info > p, #reset-dialog > p { max-width: 34em; }
+  #round-report .report-heading { padding-block: clamp(12px, 2.4vh, 24px); }
+}
+
+/* Typeset the live dispatch on a continuous sheet of lightly textured paper. */
+#round-report {
+  font-family: KaiTi, STKaiti, "Kaiti SC", "BiauKai", serif;
+  color: #28241d;
+  background: linear-gradient(#f5eedfea, #f5eedfea),
+    url('/art/dispatch-paper.webp') left center / 240% auto;
+}
+#round-report .report-heading { border: 0; text-align: center; background: transparent; }
+#round-report .report-heading h2 { max-width: none; }
+#round-report .report-heading > span { font-size: 14px; font-weight: 700; }
+#round-report .report-heading h2 { font-size: 28px; line-height: 1.35; }
+#round-report-body > section { margin: 24px 0 0; border: 0; }
+#round-report h3 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  color: #342e23;
+}
+#round-report .report-section-head { align-items: baseline; }
+#round-report .report-prose { margin: 0; padding: 12px 0; }
+
+#round-report .report-prose h4 { margin: 0 0 5px; font-size: 18px; color: #443825; font-weight: 700; }
+#round-report .report-prose p { max-width: 40em; font-size: 18px; line-height: 1.75; text-align: start; }
+#round-report .report-prose p + p { margin-top: .5em; }
+#round-report .report-prose small, #round-report .report-letter > strong {
+  font-size: 14px; color: #635340;
+}
+#round-report .report-letter { border-left: 2px solid #a39170; padding-left: 12px; margin: 8px 0; }
+#round-report .report-overview > p { margin: 0; font-size: var(--type-body); line-height: 1.65; }
+#round-report .report-narrative { margin-top: 1em; }
+#round-report .report-narrative > summary { cursor: pointer; }
+#round-report :is(.report-table, .crisis-row > span, .report-pool) {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+#round-report form { background: #f1e9d9; }
+
+#round-report { padding: clamp(24px, 5vw, 60px); }
+#round-report-body > section { margin-top: 2.2em; }
+#round-report .crisis-row, #round-report .report-end { border: 0; }
+#round-report .crisis-row { padding: .6em 0 .6em 1em; }
+#round-report .report-prose { padding: .65em 0 .65em 1em; }
+#round-report .report-prose p { text-indent: 2em; }
+#round-report .report-dispatches { padding-inline-start: 1.85em; margin-block: .5em; }
+#round-report .report-dispatches li { font-size: 18px; margin-block: .55em; padding-inline-start: .05em; line-height: 1.55; }
+#round-report .report-dispatches li::marker { font-size: .92em; color: #79523b; font-variant-numeric: tabular-nums; }
+#round-report .report-dispatches small { display: block; font-size: 16px; }
+#round-report form { position: static; border: 0; background: none; margin: 2em 0 0; padding: 0; }
+#round-report button { font-family: inherit; }
+
+#story-pages[hidden],#story-stills-replay[hidden]{display:none}
+.reading-stills #story-still{position:relative;background:#15130f}
+.reading-stills #story-image{display:block;width:100%;height:min(45dvh,350px);object-fit:contain;border:0}
+.reading-stills #story-caption{white-space:pre-line;margin:0;padding:.55em 1em .7em;color:#f6eede;font:inherit;font-size:var(--type-body);line-height:1.55;background:#25221d;text-align:left}
+#story-pages{display:flex;align-items:center;gap:.5em;justify-content:center;flex-wrap:wrap;padding:.4em 0}
+#story-pages button{margin:0}
+.report-place{float:right;width:clamp(100px,22%,200px);aspect-ratio:16/9;object-fit:cover;margin:0 0 .6em 1em}
+.report-prose{display:flow-root}
+@media (orientation:landscape) and (max-height:520px){
+  .reading-stills #story-still{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center}
+  .reading-stills #story-image{height:auto;max-height:47dvh}
+  .reading-stills #story-caption{background:transparent}
+}
+
+/* Full utterances stay readable in the two columns above the free reply. */
+.composer .suggestions[data-source]:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;max-height:none;overflow:visible}
+.composer .suggestions[data-source] button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4;border-inline-start:2px solid #a38b57;padding-inline:9px}
+.composer .suggestions button:focus-visible{outline:2px solid #dfc78c;outline-offset:-2px}

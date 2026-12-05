@@ -1,6 +1,7 @@
+import {dialogueDefaults} from './dialogue-choices.mjs';
 import {storyDeparture,storyArrival,storyRound,requestStory,recoverFuRecord,recoverRouteRequests} from './story-plans.mjs';
 import {crisis,initCrisis,refreshCrisis,settleCrisis,prepareCrisisEvents,recordCrisisArrival,coverStrength} from './crisis-rules.mjs';
-import {initRoutes,initEightRoutes,ensureBoats,routeTuning,eight,EIGHT_CONFIG,unlockRoutes,arriveRoute,modern,returnStages,advanceStages,routeGuidance,routeAuthority} from './route-config.mjs';
+import {initRoutes,initEightRoutes,ensureBoats,routeTuning,eight,EIGHT_CONFIG,nextOpeningTurn,unlockRoutes,arriveRoute,modern,returnStages,advanceStages,routeGuidance,routeAuthority} from './route-config.mjs';
 import {randomUUID} from 'node:crypto';
 import {createState,resolveRound,evaluate} from '../../docs/design/chapter-four-ai-library-20261117/furong-rescue.ts';
 import {design} from './fu-ai.mjs';
@@ -11,7 +12,7 @@ export const TASKS={rescue:'接应护送',relieve:'接替断后',suppress:'压�
 export const DIFFICULTY={easy:{name:'从容',loss:.7,pressure:1},normal:{name:'标准',loss:1,pressure:2},hard:{name:'险局',loss:1.35,pressure:3}};
 export function fail(text,status=400){throw Object.assign(Error(text),{status});}
 export function message(s,speaker,text,kind='report',front=null,unit=null){const id=String(++s.seq);s.messages.push({id,speaker,text,kind,front,unit,round:s.round});return id;}
-function receipt(s,text,front=null,unit=null){const id=s.scenarioId+'/event-'+(++s.eventSeq);s.receipts.push({id,round:s.round,text,front,unit});message(s,'军侯',text,'report',front,unit);return id;}
+function receipt(s,text,front=null,unit=null,kind=null){const id=s.scenarioId+'/event-'+(++s.eventSeq);s.receipts.push({id,round:s.round,text,front,unit,...(kind?{kind}:{})});message(s,'军侯',text,'report',front,unit);return id;}
 export function fresh({seed=1,difficulty='normal',total=2500,rules='eight'}={}){
  if(!Object.hasOwn(DIFFICULTY,difficulty))fail('难度不正确。');
  if(!Number.isInteger(total)||total<500||total%100)fail('初始兵力须为不少于500的百人整数。');
@@ -33,8 +34,9 @@ export function assertLedger(s){
 }
 function random(s){let x=s.seed;x^=x<<13;x^=x>>>17;x^=x<<5;s.seed=x>>>0;return s.seed/4294967296;}
 function legacyFleets(s){return eight(s)&&s.routeVersion!=='eight-front-20261118-v4';}
-export function travelRounds(unit,order){
+export function travelRounds(unit,order,state){
  if(['retreat','rest','hold'].includes(order.action))return 0;
+ if(state?.crisisRules?.briefSupport&&order.action==='suppress')return 1;
  if(unit?.state==='active'&&unit.target===order.target)return 1;
  return ['scout','verify','signal'].includes(order.action)?1:2;
 }
@@ -42,7 +44,7 @@ export function previewOrders(state,items){
  const after=structuredClone(state);
  orders(after,items);
  return {revision:state.revision,reserve:after.reserve,freeSlots:5-Object.keys(after.units).length,
-  arrivals:items.map(order=>state.round+Math.max(1,travelRounds(state.units[order.unit],order)))};
+  arrivals:items.map(order=>state.round+Math.max(1,travelRounds(state.units[order.unit],order,state)))};
 }
 function withdraw(s,u,reason){u.state='returning';u.eta=1;u.at='cross';u.status=reason+' · 返程中，两个时辰后归营';}
 function unitName(s,id){return s.units[id]?.name||`第${id}队`;}
@@ -112,7 +114,7 @@ export function derive(s){
  if(crisis(s)){refreshCrisis(s);return;}
  s.fronts.fu.urgency=s.core.status==='safe'?0:Math.round(evaluate(weightedDesign(s),s.facts,s.core.pressure).crisis/99*FRONTS.fu.urgency);
 }
-export function prepareSettlement(s){
+export function prepareSettlement(s,roll=random){
  if(s.ended)fail('本次营救已经结束。');
  const before=structuredClone(s),casualties={};
  s.round++;
@@ -122,7 +124,7 @@ export function prepareSettlement(s){
   if(u.state==='returning'){archive(s,id,'回营');continue;}
   if(u.pending){const o=u.pending;delete u.pending;storyDeparture(s,u,o);
    if(o.action==='retreat'){withdraw(s,u,'奉令撤回');receipt(s,`${unitName(s,id)}奉令撤回，正返回接应营，两个时辰后归营。`,u.target,id);continue;}
-   const travel=travelRounds(u,o);
+   const travel=travelRounds(u,o,s);
    u.task=o.action;u.target=o.target||u.target;u.via=o.via;delete u.transport;
    if(['hold','rest'].includes(o.action)){u.state='active';u.eta=0;u.status=TASKS[o.action];continue;}
    u.state='marching';u.eta=travel;u.at='cross';
@@ -133,7 +135,7 @@ export function prepareSettlement(s){
    if(eight(s)&&EIGHT_CONFIG[u.target]?.water&&u.task==='rescue'){u.transport='boat';u.status='水上接应中';}
    receipt(s,`${unitName(s,id)}已到位，${u.men}人${u.transport==='boat'?'随接应船渡运护送':TASKS[u.task]}。`,u.target,id);
    arriveRoute(s,u.target,u.task,receipt,id);
-   recordCrisisArrival(s,u.target,u.task,receipt);
+   recordCrisisArrival(s,u.target,u.task,receipt,u.men);
    storyArrival(s,u);
    if(u.task==='scout'){s.fronts[u.target].scouted=true;if(modern(s)&&u.target==='sha'){s.fronts.sha.searchVerified=true;receipt(s,'侦察队核实了谷道中的部众去向，与沙摩柯联络并确认会合处；找到的人尚待护送，仍失散者不作全数找齐。','sha',id);}if(u.target==='fu'){s.facts.routeScouted=true;if(u.via==='side')s.facts.alternateRouteOpen=true;}receipt(s,'撤路已探明'+(u.via==='side'?'，南侧替代路线可通行':'')+'。',u.target,id);withdraw(s,u,'侦察完成');}
    if(u.task==='verify'){s.facts.liubeiAliveVerified=true;receipt(s,'传令兵与刘备随行队取得联系，确认陛下仍在；反证已送达傅肜。','fu',id);withdraw(s,u,'核实完成');u.verifyReturn=true;}
@@ -155,12 +157,12 @@ export function prepareSettlement(s){
   if(route.progress>=route.work){route.status='safe';route.urgency=0;receipt(s,FRONTS[f].name+'一路已接齐，正在护送归营。',f);}
  }
  derive(s);
- const eventDraft=prepareCrisisEvents(s,random);
+ const eventDraft=roll===null?null:prepareCrisisEvents(s,roll);
  return {before,casualties,eventDraft};
 }
-export function completeSettlement(s,prepared,selections){
+export function completeSettlement(s,prepared,selections,roll=random){
  const {before,casualties}=prepared;
- if(crisis(s))settleCrisis(s,random,receipt,selections);
+ if(crisis(s))settleCrisis(s,roll,receipt,selections);
  if(!crisis(s)&&s.core.status!=='safe'){
   const adjusted=weightedDesign(s);const before=s.core.pressure;
   const r=resolveRound(adjusted,s.core,{scenarioId:s.scenarioId,round:s.round,expectedRevision:s.core.revision,trigger:'endRound',commandBatchIds:[],receiptIds:s.receipts.filter(x=>x.round===s.round).map(x=>x.id),facts:s.facts,contact:true,eligible:strength(s,'fu','rescue')>0});
@@ -173,11 +175,13 @@ export function completeSettlement(s,prepared,selections){
   const cfg=FRONTS[u.target],cover=combatCover[u.target];
   const hazard=(['relieve','suppress'].includes(u.task)?.04:.024)+Math.min(.03,.003*Math.max(0,s.round-8));
   const p=Math.min(.12,hazard*(s.crisisRules?.lossScale??DIFFICULTY[s.difficulty].loss)*(s.fronts[u.target].scouted?1:1.3)*(1.4-.7*Math.min(1,cover/(cfg.cover*1.5))));
-  let loss=0,dead=0;for(let i=0;i<u.men;i++)if(random(s)<p){loss++;if(random(s)<.3)dead++;}
+  const lossKey=roll===random?'':[u.target,u.task,u.men,u.initial,!!u.starter].join('/');
+  let loss=0,dead=0;for(let i=0;i<u.men;i++)if(roll(s,'loss',lossKey)<p){loss++;if(roll(s,'loss',lossKey)<.3)dead++;}
   casualties[id]={wounded:loss-dead,dead};u.men-=loss;u.deployed=u.men;s.wounded+=loss-dead;s.dead+=dead;
   if(u.men===0)receipt(s,`${unitName(s,id)}本轮出战${loss}人，伤${loss-dead}人、亡${dead}人，已无可战兵力。`,u.target,id);
   if(u.men===0){if(legacyFleets(s)&&u.fleetId&&s.boats?.[u.target]){s.boats[u.target].state='lost';s.boats[u.target].unitId=null;}s.archive.push({...u,closedRound:s.round,reason:'失去战力'});delete s.units[id];}
   else if(s.fronts[u.target].status!=='holding'){withdraw(s,u,'该路危机已解除');receipt(s,`${unitName(s,id)}本轮出战${u.men+loss}人，伤${loss-dead}人、亡${dead}人。该路危机已解除，余兵${u.men}人正在返程，两个时辰后归营。`,u.target,id);}
+  else if(s.crisisRules?.briefSupport&&u.task==='suppress'){withdraw(s,u,'本轮支援完毕');receipt(s,`${unitName(s,id)}本轮压制追兵，伤${loss-dead}人、亡${dead}人，余兵${u.men}人正在返程。`,u.target,id);}
   else {u.status=TASKS[u.task]+'中 · 该路尚未解围';receipt(s,`${unitName(s,id)}本轮出战${u.men+loss}人，伤${loss-dead}人、亡${dead}人，余兵${u.men}人继续在当地${TASKS[u.task]}，该路尚未解围。`,u.target,id);}
  }
  derive(s);assertLedger(s);
@@ -192,5 +196,5 @@ export function completeSettlement(s,prepared,selections){
  s.lastReport={round:s.round,elapsed:s.round*2,ended:s.ended,pool:{reserve:s.reserve,ready:Object.values(s.units).filter(u=>u.state==='ready').reduce((n,u)=>n+u.men,0),outside:Object.values(s.units).filter(u=>u.state!=='ready').reduce((n,u)=>n+u.men,0)},events:s.receipts.filter(x=>x.round===s.round).map(x=>x.text),fronts:Object.entries(s.fronts).filter(([,f])=>f.status!=='locked').map(([id,f])=>({id,...(f.lastCrisisEvent?.round===s.round?{lastCrisisEvent:structuredClone(f.lastCrisisEvent)}:{}),...(f.stages?{stages:f.stages.map(({id,name,status,urgency,assessment,lastResolution})=>({id,name,status,urgency,assessment,lastResolution}))}:{}),before:before.fronts[id].urgency,after:f.urgency,status:f.status})),units:Object.entries(before.units).map(([id,u])=>{const after=s.units[id],arch=s.archive.findLast(a=>a.id===id&&a.closedRound===s.round);return {id,name:u.name||`第${id}队`,target:after?.target||u.pending?.target||u.target,task:TASKS[after?.task||u.pending?.action||u.task]||'营中待命',via:after?.via||u.pending?.via||u.via||'normal',previousState:u.state,wounded:casualties[id]?.wounded||0,dead:casualties[id]?.dead||0,eta:after?.eta||0,before:u.men,after:after?.men??arch?.men??0,state:after?.state??(arch?.reason==='失去战力'?'lost':'home'),status:after?.status??(arch?.reason==='失去战力'?'已无可战兵力':'已归营')};})};
  unlockRoutes(s,receipt);
 }
-export function settle(s){return completeSettlement(s,prepareSettlement(s));}
-export function publicSession(s){s=structuredClone(s);recoverFuRecord(s);recoverRouteRequests(s);derive(s);for(const f of (crisis(s)?[]:['sha','camp'])){const r=s.fronts[f],cfg=FRONTS[f];r.urgency=r.status!=='holding'?0:Math.max(1,Math.min(100,Math.round(cfg.urgency-r.progress/r.work*(cfg.urgency-9)+Math.max(0,s.round-5)*2)));}return {...s,...(modern(s)?{routeInfo:Object.fromEntries(Object.keys(s.fronts).filter(f=>f!=='fu'&&s.fronts[f].status!=='locked').map(f=>[f,{...routeAuthority(s,f),suggestions:routeGuidance(s,f)}]))}:{}),routeTurns:undefined,seed:undefined,requests:undefined,core:undefined,turns:undefined,archive:undefined,receipts:undefined,grade:s.ended?(s.endReason==='deadline'?'时限已至':eight(s)?'八路全部脱险':s.round<=12&&s.wounded+s.dead<=250?'从容接回':s.wounded+s.dead<=500?'力战接回':'艰难接回'):null};}
+export function settle(s,roll=random){return completeSettlement(s,prepareSettlement(s,roll),undefined,roll);}
+export function publicSession(s){s=structuredClone(s);recoverFuRecord(s);recoverRouteRequests(s);derive(s);for(const f of (crisis(s)?[]:['sha','camp'])){const r=s.fronts[f],cfg=FRONTS[f];r.urgency=r.status!=='holding'?0:Math.max(1,Math.min(100,Math.round(cfg.urgency-r.progress/r.work*(cfg.urgency-9)+Math.max(0,s.round-5)*2)));}return {...s,...(s.routeVersion==='eight-front-20261118-v4'?{dialogueDefaults:Object.fromEntries(Object.keys(s.fronts).filter(f=>s.fronts[f].status!=='locked').map(f=>[f,dialogueDefaults(s,f)]))}:{}),openingQuestions:Object.fromEntries(Object.keys(s.fronts).map(f=>[f,nextOpeningTurn(s,f)?.[0]]).filter(([,q])=>q)),...(modern(s)?{routeInfo:Object.fromEntries(Object.keys(s.fronts).filter(f=>f!=='fu'&&s.fronts[f].status!=='locked').map(f=>[f,{...routeAuthority(s,f),suggestions:routeGuidance(s,f)}]))}:{}),routeTurns:undefined,seed:undefined,requests:undefined,core:undefined,turns:undefined,archive:undefined,receipts:undefined,grade:s.ended?(s.endReason==='deadline'?'时限已至':eight(s)?'八路全部脱险':s.round<=12&&s.wounded+s.dead<=250?'从容接回':s.wounded+s.dead<=500?'力战接回':'艰难接回'):null};}
