@@ -51,7 +51,7 @@ export function settingsPanelHTML(props: SettingsPanelProps): string {
         const value = Number.isFinite(setting) ? Math.min(100, Math.max(0, setting)) : 0;
         return `<label class="setting-row"><span class="setting-name">${bus === 'music' ? '背景音乐' : bus === 'film' ? '影片声音' : '交互音效'}</span><span class="range-control"><input type="range" min="0" max="100" value="${value}" data-volume="${bus}"><output>${value}%</output></span></label>`;
     }).join('');
-    return `<div class="settings-layout">${props.initialSetup ? '<section class="settings-section ai-setup-intro"><h2>选择 AI 体验</h2><p>配置 AI 后可自由发言和追问；暂不配置也能开始第一章。夷陵的自由问讯和军令核对需要 AI。</p><button type="button" class="quiet-button" data-action="close-modal">暂不配置，继续游戏</button></section>' : ''}
+    return `<div class="settings-layout">${props.initialSetup ? '<section class="settings-section ai-setup-intro"><h2>选择 AI 体验</h2><p>可以先用现成的选项游玩。到了夷陵，也能读军报、预览和下达军令。想用自己的话向马谡进言，或向夷陵前线追问时，再配置 AI 即可。</p><button type="button" class="quiet-button" data-action="close-modal">暂不配置，继续游戏</button></section>' : ''}
       <section class="settings-section"><h2>游戏模式</h2>
         <label class="toggle-row" for="game-ai-enabled"><span>启用 AI</span><input id="game-ai-enabled" class="motion-switch" type="checkbox"${props.runtimeMode && props.runtimeMode !== 'offline' ? ' checked' : ''}></label>
         ${apiSettingsHTML(props)}

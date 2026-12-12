@@ -35,7 +35,7 @@ export function renderCampPage(host:HTMLElement,markup:string){
 export function returnLink(){
  if(!campaign)return '';
  const back=new URL(window.parent.location.href);back.searchParams.delete('scene');back.searchParams.delete('legacy');
- return `<a class="chapter-return" href="${e(back.pathname+back.search)}" target="_top">返回街亭</a>`;
+ return `<a class="chapter-return" href="${e(back.pathname+back.search)}" target="_top">返回街亭主线</a>`;
 }
 
 export async function showCast(root:HTMLElement, area:string){

@@ -24,6 +24,8 @@ export function deploymentProgress(s: JietingSession) {
     } else if (dispatch) {
         proposed = dispatch.troops; stage = dispatch.ordered ? 'ordered' : 'proposed';
         status = dispatch.ordered ? `已下令增派 ${number(proposed)} 人 · 待到营` : `拟增派 ${number(proposed)} 人 · 待下令`;
+        if (dispatch.ordered && s.current.effects?.some(e => e.type === 'round-arrival' && e.round === dispatch.round))
+            status = `增派 ${number(proposed)} 人 · 核对到营人数`;
     } else if (latest) {
         stage = latest.troops ? 'arrived' : 'none';
         status = latest.troops ? `第 ${latest.round} 轮增派的 ${number(latest.troops)} 人已到营` : `第 ${latest.round} 轮未获增兵`;

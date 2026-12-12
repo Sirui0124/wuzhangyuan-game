@@ -20,21 +20,44 @@ for(const mode of ['withdrawal','dead','lure']){
  cases.push({chapter:'jieting',ending:s.state.ending,key:'jieting-chapter-three-v1',save:s.snapshot(),next:'yiling'});
 }
 for(const ending of third.endings.filter(e=>!e.success))assert.equal(chapterOnward('jieting',ending.id),null);
+const endingLines = {
+ 'hold-masu-dies': '马谡的死讯',
+ 'hold-both': '往后的军报还叫我送',
+ 'great-victory': '出去接人的弟兄，一个也没落下',
+};
+assert.deepEqual(cases.map(c=>c.ending).sort(), Object.keys(endingLines).sort());
 assert.equal(chapterOnward('yiling','reception-loss'),null);
 for(const ending of ['safe'])assert.equal(chapterOnward('wuzhang',ending).href,'/?chapter=jieting');
-const out=resolve('outputs/chapter-onward-20261028');mkdirSync(out,{recursive:true});
+const out=resolve(process.env.CHAPTER_ONWARD_OUTPUT || 'outputs/chapter-onward-20261028');mkdirSync(out,{recursive:true});
 const server=createStaticServer({root:build});await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base=`http://127.0.0.1:${server.address().port}`,browser=await chromium.launch({channel:'chrome',headless:true}),errors=[],checks=[];
 try{
+ const firstVisit = await browser.newPage();
+ await firstVisit.goto(base+'/?view=chapters');
+ const streetEntry = firstVisit.locator('[data-map-node="jieting"] .map-chapter-action');
+ await streetEntry.getByText('开始这一章',{exact:true}).click();
+ await firstVisit.getByRole('button',{name:'山麓驻营',exact:true}).waitFor();
+ await firstVisit.locator('.dialogue-advance').click();
+ await firstVisit.goto(base+'/?view=chapters');
+ assert.equal(await streetEntry.innerText(),'继续这一章');
+ await firstVisit.close();
  for(const c of cases){
   const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
   await context.route('http://127.0.0.1:8787/**',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{configured:false}}));
   await context.addInitScript(c=>{if(!sessionStorage.getItem('seed')){localStorage.setItem(c.key,JSON.stringify(c.save));sessionStorage.setItem('seed','1');}localStorage.setItem('wuzhang-runtime-mode-v1','offline');},c);
   const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));
-  await p.goto(base+'/?chapter='+c.chapter);await p.locator('[data-action=onward]').click();
+  await p.goto(base+'/?chapter='+c.chapter);
+  if(c.ending==='hold-masu-dies'){
+   await p.getByRole('button',{name:'回看驻营往事'}).click();
+   await p.frameLocator('iframe[title="街亭 · 山麓驻营"]').getByRole('link',{name:'返回街亭主线'}).click();
+   await p.getByRole('heading',{name:'街亭守住，马谡战死'}).waitFor();
+  }
+  await p.locator('[data-action=onward]').click();
   await p.locator('[data-chapter-onward]').waitFor();const copy=await p.locator('.chapter-onward-copy').innerText();
   assert.equal(await p.locator('[data-chapter-onward]').getAttribute('href'),'/?chapter='+c.next);
-  if(c.chapter==='jieting'){assert.match(copy,/没有十足的把握/);assert.match(copy,c.ending==='hold-masu-dies'?/马谡却没能回来/:/马谡.*活/);}
+  assert.ok(copy.includes(endingLines[c.ending]), c.ending);
+  assert.match(copy,/北伐能走多远/);
+  assert.match(copy,/夷陵/);
   await p.screenshot({path:resolve(out,c.chapter+'-'+c.ending+'.png')});
   await p.locator('[data-action=close-modal]').click();assert.equal(await p.locator('[data-chapter-onward]').count(),0);
   await p.reload();await p.locator('[data-action=onward]').click();assert.equal(await p.locator('.chapter-onward-copy').innerText(),copy);

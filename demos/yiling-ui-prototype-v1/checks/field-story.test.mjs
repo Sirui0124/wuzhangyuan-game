@@ -38,6 +38,7 @@ test('未归的张南不得传话；傅肜未答应时不会亲陈，但可托�
  s.facts.withdrawalAccepted=true;requestStory(s,'fu',['tell_in_person']);
  assert.ok(!has(s,'fu_told'));
  s.fronts.fu.status='safe';settle(s);assert.ok(has(s,'fu_told'));
+ assert.match(endingMarkup(s),/等我回过头，他们都在了/);
 });
 
 test('马良的眼见、撤令送达、各批撤离分别留在原局；条件后续不会自动派兵',()=>{
@@ -115,8 +116,10 @@ test('旧营提前托付按两队真实到营先后兑现，直接问话仍须�
  orders(s,[makeOrder('camp')]);settle(s);
  assert.ok(!has(s,'front_word_received'));assert.ok(!has(s,'camp_roll_front'));
  Object.assign(s.fronts.camp.stages[0],{status:'safe',safeRound:s.round});settle(s);assert.ok(has(s,'camp_roll_front'));
+ assert.doesNotMatch(endingMarkup(s),/担架上那人自己应了一声/);
  Object.assign(s.fronts.camp.stages[1],{status:'safe',safeRound:s.round});settle(s);
  assert.ok(has(s,'camp_roll_both'));assert.ok(has(s,'front_word_reunion'));
+ assert.match(endingMarkup(s),/担架上那人自己应了一声/);
  assert.doesNotMatch(endingMarkup(s),/尚无送到冯习/);
  const together=fresh();requestStory(together,'camp',['camp_roll'],words);
  for(const st of together.fronts.camp.stages)Object.assign(st,{status:'safe',safeRound:together.round});
@@ -154,6 +157,7 @@ test('火把联络不能写成点名，须营口真实到位才有联络回报�
  assert.deepEqual(personal,['ma_self_report']);requestStory(s,'ma',personal,text);settle(s);
  assert.ok(!has(s,'ma_news'));assert.ok(!has(s,'ma_self_report_home'));
  Object.assign(s.fronts.ma.stages[0],{status:'safe',safeRound:s.round});settle(s);assert.ok(has(s,'ma_self_report_home'));
+ assert.match(endingMarkup(s),/留个人在那里接信/);
 });
 test('岔路留人要等前队真正离营，后队也实际撤出后才有会合；归营在前的后队不能倒写',()=>{
  const words='前队到了岔路留个人引后队，等伤兵出来再一起走。';

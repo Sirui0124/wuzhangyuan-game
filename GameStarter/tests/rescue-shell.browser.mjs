@@ -6,7 +6,12 @@ import { join } from 'node:path';
 import { createStaticServer } from '../web-demo/serve.mjs';
 
 const directory = await mkdtemp(join(tmpdir(), 'eight-rescue-shell-'));
-const server = createStaticServer({ commandOptions: {directory, reportModel:false, eventModel:false, model:async()=>{throw Error('Unexpected model request');}} });
+let pauseReply;
+const server = createStaticServer({ commandOptions: {directory, choicesModel:false, reportModel:false, eventModel:false, model:async({signal})=>{
+    if (!pauseReply) throw Error('Unexpected model request');
+    pauseReply(signal);
+    return new Promise(()=>{});
+}} });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin = 'http://127.0.0.1:' + server.address().port;
 const browser = await chromium.launch({channel:'chrome',headless:true});
@@ -22,7 +27,6 @@ try {
         localStorage.setItem('yiling-rescue-campaign-session-v1','legacy-nine');
     },former.scenarioId);
     await page.route('**/api/game/settings',route=>route.fulfill({json:{apiKey:'',model:'',baseUrl:''}}));
-    await page.route('**/api/yiling-command/chat',route=>route.fulfill({status:400,json:{error:'本机尚未配置AI。'}}));
     await page.goto(origin+'/?chapter=yiling&playtest=reception');
     await page.locator('[data-cinema-action=skip]').click();
     const frame=page.frameLocator('iframe');
@@ -31,10 +35,35 @@ try {
     const saveMenu = async()=>{await pause();await page.locator('[data-action=pause-save]').click();};
     const closeSave = async()=>{await page.locator('[data-action=close-modal]').click();await page.locator('[data-action=resume-game]').click();};
     await frame.locator('#places [data-front=fu]').click();
+    await frame.locator('#page-play').click();
+    for (const viewport of [{width:844,height:390},{width:1440,height:900}]) {
+        await page.setViewportSize(viewport);
+        const next=frame.locator('#page-next');
+        await next.scrollIntoViewIfNeeded();
+        const target=await next.boundingBox();
+        for (let i=0;i<9;i++) {
+            await page.mouse.click(target.x+target.width/2,target.y+target.height/2);
+            assert.equal(await frame.locator('#page-index').innerText(),(i+2)+' / 10');
+            assert.deepEqual(await next.boundingBox(),target);
+        }
+        for (let i=0;i<9;i++) await frame.locator('#page-back').click();
+    }
     await frame.locator('#story-talk').click();
     assert.equal(await currentId(),former.scenarioId);
     assert.equal(await page.evaluate(()=>localStorage.getItem('yiling-rescue-campaign-session-v1')),'legacy-nine');
 
+    const waiting=new Promise(resolve=>{pauseReply=resolve;});
+    await frame.locator('#draft').fill('陛下的消息是谁送来的？');
+    await frame.locator('#send').click();
+    const signal=await Promise.race([waiting,page.waitForTimeout(8000).then(()=>{throw Error('Question not received');})]);
+    await frame.getByRole('button',{name:'停止等候'}).click();
+    await frame.locator('#stop-question').waitFor({state:'hidden'});
+    assert.ok(signal.aborted);
+    assert.equal(await frame.locator('#draft').inputValue(),'陛下的消息是谁送来的？');
+    assert.equal(await frame.locator('#fu-end-round').isEnabled(),true);
+    assert.equal((await requestSession(former.scenarioId)).revision,former.revision);
+    pauseReply=undefined;
+    await page.route('**/api/yiling-command/chat',route=>route.fulfill({status:400,json:{error:'本机尚未配置AI。'}}));
     await frame.locator('#draft').fill('营里有消息吗？');
     await frame.locator('#send').click();
     await frame.locator('#configure-ai').click();

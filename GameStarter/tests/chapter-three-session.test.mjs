@@ -19,6 +19,25 @@ function reach(s, target, changes = {}) {
     assert.equal(s.current.id,target);
 }
 function finish(s, changes = {}) { for(let i=0;i<600 && s.current.kind!=='ending';i++) { const pick=changes[s.current.id]??defaults[s.current.id]??(s.current.id==='JT-VISIT-REMAINING'?s.options[0]?.id:undefined); assert.equal(s.advance(s.current.kind==='choice'?pick:undefined),true,`stuck ${s.current.id}`); } return s.state.ending; }
+test('water carrier hears only the protection actually ordered',()=>{
+    const none=createJietingPlaytest(story,'reinforcement',{aiEnabled:false});
+    reach(none,'JT-186',{'JT-R2-FIXED':'JT-O168'});
+    assert.match(none.current.text,/等他定了再走/);none.advance();assert.match(none.current.text,/在这儿等/);
+    none.advance();assert.match(none.current.text,/没添兵.*一万人/);none.advance();assert.equal(none.below,10000);
+    const ordered=createJietingPlaytest(story,'reinforcement',{aiEnabled:false});
+    reach(ordered,'JT-186');assert.match(ordered.current.text,/等护送的人到了再走/);
+    reach(ordered,'JT-R2-ARRIVAL');assert.match(ordered.current.text,/下来的五千人/);assert.equal(ordered.below,10000);
+    ordered.advance();assert.equal(ordered.below,15000);
+});
+test('Ma Su answers the selected reason for withdrawal before raising his concern',()=>{
+    const danger=createJietingPlaytest(story,'withdrawal',{aiEnabled:false});
+    assert.equal(danger.advance('JT-O232'),true);assert.match(danger.current.text,/山道若被截/);
+    const reception=createJietingPlaytest(story,'withdrawal',{aiEnabled:false});
+    assert.equal(reception.advance('JT-O233'),true);assert.match(reception.current.text,/子均在坡脚接人/);
+    assert.match(danger.current.text,/敌军趁机来攻/);assert.match(reception.current.text,/敌军趁机来攻/);
+    const old=danger.snapshot();delete old.flags.withdrawalReason;
+    assert.match(new JietingSession(story,old,{aiEnabled:false}).current.text,/我可以下去/);
+});
 function judgment(s, outcome='great', more={}) {
     s.state.draft = '正面和侧路都要守，山上的水还要运。先派兵，别等出事才下山列阵。';
     const c=s.getEvaluationContext();
@@ -172,7 +191,26 @@ test('stale context, evidence, duplicate submission, and fabricated saved scores
 });
 test('lure cancellation has no penalty; only an actual launched plan can enter failed-lure retreat',()=>{
     const s=createJietingPlaytest(story,'lure',{aiEnabled:false});reach(s,'JT-LURE-CONFIRM');s.advance('JT-O306');assert.equal(s.state.flags.failedLure,undefined);
-    const launched=createJietingPlaytest(story,'lure',{aiEnabled:false});reach(launched,'JT-LURE-CONFIRM');launched.advance('JT-O305');reach(launched,'JT-LURE-SIGNAL');assert.equal(launched.state.flags.failedLure,undefined);launched.advance('lure-rush-signal');reach(launched,'JT-231');assert.equal(launched.state.flags.failedLure,true);assert.equal(launched.guard.failedLurePenalty,3);
+    const launched=createJietingPlaytest(story,'lure',{aiEnabled:false});
+    reach(launched,'JT-LURE-SIGNAL');
+    assert.equal(launched.state.flags.failedLure,undefined);
+    launched.advance('lure-rush-signal');
+    reach(launched,'JT-LURE-ANSWER');
+    for (const [answer, reply, after] of [
+        ['lure-own-haste', /我也怕/, /等我的令/],
+        ['lure-clear-leader', /没看住你/, /领队/],
+    ]) {
+        const resumed=new JietingSession(story,launched.snapshot(),{aiEnabled:false});
+        assert.ok(resumed.advance(answer));
+        assert.match(resumed.current.text,reply);
+        reach(resumed,'JT-231');
+        assert.doesNotMatch(resumed.current.text,/再等等张郃/);
+        assert.equal(resumed.state.flags.failedLure,true);
+        assert.equal(resumed.guard.failedLurePenalty,3);
+        reach(resumed,'JT-335');
+        assert.match(resumed.current.text,after);
+        assert.equal(finish(resumed),'hold-both');
+    }
 });
 test('offline while awaiting follow-up falls back after reading, and online can resume an unsettled fixed choice',()=>{
     const s=createJietingPlaytest(story,'reinforcement',{aiEnabled:true});s.submit(judgment(s,'small',{status:'followup',unresolvedConcerns:['为何要现在下山？']}));
@@ -182,7 +220,7 @@ test('offline while awaiting follow-up falls back after reading, and online can 
 });
 test('clue source quotes freeze the actual heard numbers rather than future placeholders',()=>{
     const s=createJietingPlaytest(story,'lure',{aiEnabled:false});const clue=s.clues.find(c=>c.id==='JT-C10');
-    assert.ok(clue.sources.some(q=>q.text.includes('10,000')));assert.ok(clue.sources.every(q=>!q.text.includes('{below}')));assert.ok(clue.text.includes('20,000'));assert.ok(clue.sources.some(q=>q.node==='JT-215'));
+    assert.ok(clue.sources.some(q=>q.node==='JT-R2-USE-REPORT'&&q.text.includes('一万人')));assert.ok(clue.sources.every(q=>!q.text.includes('{below}')));assert.ok(clue.text.includes('20,000'));assert.ok(clue.sources.some(q=>q.node==='JT-215'));
 });
 test('AI-assisted lure follows narrative criteria, and its actual authority still precedes battle',()=>{
     const s=createJietingPlaytest(story,'lure',{aiEnabled:true});s.advance('JT-O277');reach(s,'JT-OPEN-LURE');

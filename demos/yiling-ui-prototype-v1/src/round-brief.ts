@@ -3,6 +3,15 @@ import { batchName, names, tasks } from './campaign-intent.js';
 
 type Report = NonNullable<Session['lastReport']>;
 
+// Only the batch that got out this round can send word of the separation.
+const partingWords: Record<string, string> = {
+    'sha:chief': '出了谷口，他逢人便问可曾见过他的族人。',
+    'camp:front': '出了营口，张南还在问：“冯将军伤着没有？”',
+    'ma:messenger': '他临走还在问：“拿着军书的那个呢？”',
+    'cheng:wounded': '有人伏在船舷边，朝末船那头喊程祭酒。',
+    'huang:first': '上岸时，有人站在浅水里朝北岸招手。',
+};
+
 // Read the saved roll for this round. The assessment on the card can already
 // include losses taken after the roll.
 export function roundBrief(report: Report, searchVerified?: boolean | null): string {
@@ -35,14 +44,15 @@ export function roundBrief(report: Report, searchVerified?: boolean | null): str
                 detail = marching ? marching.name + '还在赶路，尚未接到' + who + '。' : who + '仍在等护送队。';
             } else if (roll.eligible) {
                 const coverShort = roll.reasons?.some(r => r.includes('掩护兵力不足'));
-                const news = coverShort ? '护送队已经赶到，掩护的人手还少。'
-                    : roll.probability === 0 ? '护送队已经赶到，追兵仍逼得紧。' : '已有队伍护送，';
+                const news = roll.probability === 0 ? '护送队已经赶到，追兵仍逼得紧。'
+                    : coverShort ? '护送队已经赶到，掩护的人手还少。虽有撤离机会，' : '已有队伍护送，虽有撤离机会，';
                 detail = news + who + '这一轮仍未撤出。';
             } else detail = who + '仍未撤出。';
         }
         if (escaped.length) {
             const how = escaped.every(g => g.lastResolution?.mode === 'autonomous') ? '沿已核实的退路自行撤出' : '已经脱险';
-            leads.push({ priority: waiting.length ? 6 : 5, change, text: escaped.map(label).join('、') + how + '，正在回营。' + detail });
+            const word = waiting.length ? partingWords[front.id + ':' + escaped[0].id] ?? '' : '';
+            leads.push({ priority: waiting.length ? 6 : 5, change, text: escaped.map(label).join('、') + how + '，正在回营。' + word + detail });
         } else if (arrived.length) {
             leads.push({ priority: 4, change, text: arrived.map(label).join('、') + '已回到营中。' + detail });
         } else if (detail) {

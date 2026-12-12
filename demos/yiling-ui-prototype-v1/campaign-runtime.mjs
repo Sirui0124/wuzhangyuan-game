@@ -42,7 +42,35 @@ export function createCampaignRuntime({directory=fileURLToPath(new URL('../../ou
  async function createImmutable(dest,value){await mkdir(directory,{recursive:true});await mkdir(join(directory,'checkpoints'),{recursive:true});const tmp=dest+'.'+randomUUID()+'.tmp';try{await writeFile(tmp,JSON.stringify(value),{flag:'wx'});try{await link(tmp,dest);return value;}catch(e){if(e.code==='EEXIST')return JSON.parse(await readFile(dest,'utf8'));throw e;}}finally{await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e;});}}
  function checkRevision(s,input,message='军情已更新，请按最新兵力重新预览军令。'){if(input.expectedRevision!==s.revision)throw Object.assign(Error(message),{status:409,session:publicSession(s)});}
  function checkpointInfo(c){return {id:c.id,scenarioId:c.state.scenarioId,revision:c.state.revision,round:c.state.round,routeVersion:c.state.routeVersion,createdAt:c.createdAt};}
+ // Only the pending model call can be stopped. Once it finishes, its original
+ // request remains the authority for whether the answer reached the save.
+ const questions=new Map();
+ async function ask(input,signal,readReply){
+  const key=operationId('chat',input),controller=new AbortController();
+  const waiting=signal?AbortSignal.any([signal,controller.signal]):controller.signal;
+  const stopped=()=>controller.signal.aborted
+   ? Object.assign(Error('已停止等候。'),{status:409,notCommitted:true})
+   : Object.assign(Error('本次请求已取消，原文保留。'),{status:499,notCommitted:true});
+  let interrupt;
+  const cancelled=new Promise((_,reject)=>{interrupt=()=>reject(stopped());});
+  questions.set(key,{controller,revision:input.expectedRevision});
+  waiting.addEventListener('abort',interrupt,{once:true});
+  try{
+   if(waiting.aborted)throw stopped();
+   return await Promise.race([readReply(waiting),cancelled]);
+  }finally{
+   waiting.removeEventListener('abort',interrupt);
+   questions.delete(key);
+  }
+ }
  return {
+  stopQuestion(input){
+   request(input);
+   const active=questions.get(operationId('chat',input));
+   if(!active||active.revision!==input.expectedRevision)return false;
+   active.controller.abort();
+   return true;
+  },
   async session(id,difficulty){if(id)return publicSession(await load(id));const s=fresh({seed:randomBytes(4).readUInt32LE()||1,difficulty:difficulty||'normal'});await persist(s);return publicSession(s);},
   async choices(input,signal){
    const s=await load(input.scenarioId);
@@ -113,9 +141,8 @@ export function createCampaignRuntime({directory=fileURLToPath(new URL('../../ou
       // Failures here precede all writes. A lost network reply after commit must still use the original request ID.
       let result,routeResult,storyOnly=false;
       try{
-       result=f==='fu'?await talk(s,text,{signal,model,refresh:derive}):null;
-       if(signal?.aborted)fail('本次请求已取消，原文保留。',499);
-       routeResult=f!=='fu'&&modern(s)?await talkRoute(s,f,text,{signal,model:routeModel,refresh:derive}):null;
+       if(f==='fu')result=await ask(input,signal,waiting=>talk(s,text,{signal:waiting,model,refresh:derive}));
+       else if(modern(s))routeResult=await ask(input,signal,waiting=>talkRoute(s,f,text,{signal:waiting,model:routeModel,refresh:derive}));
        if(signal?.aborted)fail('本次请求已取消，原文保留。',499);
       }catch(error){
        if(signal?.aborted||!s.fieldStory||!/未配置AI/.test(error.message)||!localRequests(f,text).some(k=>k!=='tell_in_person'))throw Object.assign(error,{status:error.status||422,notCommitted:true});
@@ -150,6 +177,7 @@ export function campaignHandler(runtime=createCampaignRuntime()){
   const controller=new AbortController();res.on('close',()=>{if(!res.writableEnded)controller.abort();});const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(90000)]);
   try{let body='';for await(const part of req){body+=part.toString('utf8');if(Buffer.byteLength(body)>16000)fail('请求过长。',413);}let input;try{input=JSON.parse(body);}catch{fail('JSON格式错误。');}if(!input||typeof input!=='object'||Array.isArray(input))fail('请求格式错误。');
    const kind=new URL(req.url,'http://localhost').pathname.split('/').at(-1);
+   if(kind==='stop-question')return send(200,{ok:true,stopped:runtime.stopQuestion(input)});
    if(kind==='choices')return send(200,{ok:true,...await runtime.choices(input,signal)});
    if(kind==='preview')return send(200,{ok:true,preview:await runtime.preview(input)});
    if(kind==='checkpoint')return send(200,{ok:true,checkpoint:await runtime.checkpoint(input)});

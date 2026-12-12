@@ -88,6 +88,7 @@ try {
         await walk('JT-LAST-TASK');
         await advance('JT-O250');
         await walk('JT-267');
+        assert.match(await page.locator('#spoken-line').innerText(),/一道回帐/);
         await walk('JT-LAST-TASK');
         assert.equal(await page.locator('[data-option="JT-O250"]').count(),0);
         assert.match(await page.locator('.jieting-setback').innerText(),/王平/);
@@ -97,6 +98,11 @@ try {
         assert.deepEqual((await saved()).roundResults,{});
     });
     await runCase('hold-both', {}, async ({ page, saved, walk }) => {
+        await walk('JT-223');
+        assert.match(await page.locator('#spoken-line').innerText(), /圈/);
+        await walk('JT-331');
+        const promised = (await saved()).sourceReadings['JT-187'].text.includes('留一碗');
+        assert.equal((await page.locator('#spoken-line').innerText()).includes('留一碗'), promised);
         await walk('JT-END-HOLD-BOTH');
         assert.equal((await saved()).ending, 'hold-both');
         assert.match(await page.locator('body').innerText(), /马谡生还/);
@@ -136,22 +142,38 @@ try {
         'JT-Q1': 'JT-O016', 'JT-Q2': 'JT-O029', 'JT-Q3': 'JT-O085', 'JT-Q4': 'JT-O107',
         'JT-R1-FIXED': 'JT-O133', 'JT-R2-FIXED': 'JT-O168', 'JT-R3-FIXED': 'JT-O199',
     }, async ({ page, node, saved, below, advance, walk }) => {
-        await walk('JT-223');assert.equal(below(await saved()),5000);await advance();
+        await walk('JT-223');assert.equal(below(await saved()),5000);
+        assert.match(await page.locator('#spoken-line').innerText(),/还没冲阵/);
+        await advance();
         assert.equal(await node(),'JT-225');assert.equal(await page.locator('[data-option="JT-O229"]').count(),0);
         await walk('JT-END-RETREAT');assert.equal((await saved()).ending,'retreat');
         assert.equal(await page.evaluate(() => localStorage.getItem('jieting-chapter-three-completed-v1')),null);
         await page.locator('[data-action="retry"]').click();await page.locator('[data-node="JT-GUARD-CONFIRM"]').waitFor();
         assert.equal((await saved()).ending,null);assert.equal(below(await saved()),5000);
-        assert.ok(await page.locator('[data-option="guard-adjust"]').count());
+        assert.match(await page.locator('[data-option="guard-adjust"]').innerText(),/回到山上/);
+        await advance('guard-adjust');
+        assert.equal(await node(), 'JT-LAST-TASK');
     });
-    await runCase('premature-signal-then-guard', { 'JT-Q2': 'JT-O029', 'JT-ROUTE-CHOICE': 'JT-O229' }, async ({ node, saved, guardScore, advance, walk }) => {
+    await runCase('premature-signal-then-guard', { 'JT-Q2': 'JT-O029', 'JT-ROUTE-CHOICE': 'JT-O229' }, async ({ page, node, saved, guardScore, advance, walk }) => {
         await walk('JT-LURE-SIGNAL');const initial=await saved();const initialScore=guardScore(initial);
         assert.equal(initial.flags.lureExecuted,true);assert.notEqual(initial.flags.failedLure,true);
         await advance('lure-rush-signal');assert.equal(await node(),'JT-LURE-PREMATURE');
         assert.notEqual((await saved()).flags.failedLure,true);assert.equal(guardScore(await saved()),initialScore);
         await walk('JT-318');assert.notEqual((await saved()).flags.failedLure,true);assert.equal(guardScore(await saved()),initialScore);
         await advance();assert.equal(await node(),'JT-319');assert.equal((await saved()).flags.failedLure,true);assert.equal(guardScore(await saved()),initialScore-3);
+        await walk('JT-LURE-ANSWER');
+        await page.setViewportSize({width:844,height:390});
+        await page.reload();
+        await page.locator('[data-node="JT-LURE-ANSWER"]').waitFor();
+        for (const option of await page.locator('[data-option]').all()) {
+            const box = await option.boundingBox();
+            assert.ok(box && box.y >= 0 && box.y + box.height <= 390);
+        }
+        await advance('lure-clear-leader');
+        assert.match(await page.locator('#spoken-line').innerText(),/没看住你/);
         await walk('JT-231');assert.equal((await saved()).flags.lurePlanReady,false);
+        await walk('JT-335');
+        assert.match(await page.locator('#spoken-line').innerText(),/领队/);
         await walk('JT-END-HOLD-BOTH');assert.equal((await saved()).ending,'hold-both');
     });
     assert.deepEqual(errors, []); report(); console.log(JSON.stringify({ results, errors }, null, 2));

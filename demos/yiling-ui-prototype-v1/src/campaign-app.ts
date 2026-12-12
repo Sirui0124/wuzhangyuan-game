@@ -228,7 +228,9 @@ function render(){
  }
  $('send').textContent=preview?'确认传令':front?'传话':'预览军令';$('suggest').hidden=!preview;
  $('army-roster').innerHTML=s?`<div class="pool-summary"><span>新编可用预备兵 <strong>${s.reserve}</strong>人</span><small>在外 ${Object.values(s.units).filter(u=>u.state!=='ready').reduce((n,u)=>n+u.men,0)} · ${Object.keys(s.units).length}/5队${s.wounded||s.dead?` · 伤${s.wounded} 亡${s.dead}`:''}</small>${s.total!==2500?`<small>本局总兵力 ${s.total??2000}人</small>`:''}</div>`+(Object.entries(s.units).map(([id,u])=>`<button class="roster-row" data-unit="${id}"><span class="roster-seal">${u.name==='甲队'?'甲':id}</span><span class="roster-detail"><strong>${u.name||'第'+id+'队'} <small>${u.men}人</small></strong><span>${u.target?names[u.target]:'接应营'} · ${esc(u.status)}</span></span></button>`).join('')||'<p class="unit-status">尚未派遣</p>'):'<p>正在读取军情……</p>';
- $('fu-status').hidden=false;$('fu-network').textContent=client.error||(client.busy?'正等回执……':s?.ended?resultText():s?'':'尚未建立联络');$('fu-status').classList.toggle('has-error',!!client.error);$('fu-retry').hidden=!client.pending||client.busy;$<HTMLButtonElement>('fu-refresh').disabled=client.busy;
+ const waiting=client.busy&&client.pending?.path==='chat';
+ $('stop-question').hidden=!waiting;$('fu-refresh').hidden=waiting;
+ $('fu-status').hidden=false;$('fu-network').textContent=client.error||(waiting?'正等前线回话……':client.busy?'正等回执……':s?.ended?resultText():s?'':'尚未建立联络');$('fu-status').classList.toggle('has-error',!!client.error);$('fu-retry').hidden=!client.pending||client.busy;$<HTMLButtonElement>('fu-refresh').disabled=client.busy;
  $('fu-round-actions').hidden=false;$('fu-end-round').textContent=s?.ended?'调度结束':'结束本轮';
  $('about').textContent='军令与营救';$('reset').textContent='新开营救';$('command-panel').classList.toggle('is-dispatch',drawer&&innerWidth<=740);$('close-command').hidden=innerWidth>740;$('close-command').textContent='收起';$('open-situation').setAttribute('aria-expanded',String(drawer));
  const next=document.getElementById('campaign-next');if(next)next.hidden=formal||!integrated||!s?.ended;
@@ -290,6 +292,7 @@ document.addEventListener('click',e=>{const b=(e.target as Element).closest<HTML
   if((ui.drafts[(client.session?.scenarioId||'connecting')+'-dispatch']||'').trim()){$<HTMLDialogElement>('unsent-order').showModal();break;}
   void run(()=>guidedAct('round',{trigger:'endRound'}));break;
  case 'advance-without-order':$<HTMLDialogElement>('unsent-order').close();preview=null;estimate=null;void run(()=>guidedAct('round',{trigger:'endRound'}));break;
+ case 'stop-question':void client.stopQuestion().catch(error=>feedback(error.message));break;
  case 'retry-map':case 'fu-refresh':void run(()=>client.load());break;
  case 'fu-retry':{const pending=client.pending;void run(async()=>{await client.retry();clearSentDraft(pending?.draft);const path=pending?.path;if(path==='chat'||path==='orders'||path==='round')advanceGuide(path==='chat'?1:path==='orders'?2:3);});break;}
  case 'open-situation':drawer=true;render();break;

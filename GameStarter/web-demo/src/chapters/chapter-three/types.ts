@@ -7,7 +7,7 @@ export type JietingPhase = 'reinforcement' | 'withdrawal' | 'lure';
 export type JietingOutcome = 'great' | 'small' | 'none';
 export type JietingEndingId = 'hold-both' | 'hold-masu-dies' | 'great-victory' | 'retreat' | 'execution' | 'mountain-trapped' | 'rear-sacrifice';
 export type JietingScene = 'jieting_camp' | 'jieting_masu_tent' | 'jieting_wangping_camp' | 'jieting_water_path' | 'jieting_mountain_path' | 'jieting_evening_camp' | 'jieting_battlefield' | 'jieting_lure_camp';
-export type JietingCondition = { flag: string; value?: string | boolean | number } | { visitedPlace: JietingVisit } | { not: JietingCondition } | { all: JietingCondition[] } | { any: JietingCondition[] } | { gate: string };
+export type JietingCondition = { flag: string; value?: string | boolean | number } | { chosen: string } | { visitedPlace: JietingVisit } | { not: JietingCondition } | { all: JietingCondition[] } | { any: JietingCondition[] } | { gate: string };
 export type JietingEffect =
     | { type: 'clue'; id: string; update?: string }
     | { type: 'score'; id: string; delta: Partial<JietingScores> }

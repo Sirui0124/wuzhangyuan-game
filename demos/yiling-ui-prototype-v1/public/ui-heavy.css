@@ -427,17 +427,27 @@ header .guide-controls{flex-shrink:0}
 #round-report button { font-family: inherit; }
 
 #story-pages[hidden],#story-stills-replay[hidden]{display:none}
+/* Reserve the caption and button widths so tapping through a report keeps the same target. */
+.front-story.reading-stills{max-width:760px}
 .reading-stills #story-still{position:relative;background:#15130f}
 .reading-stills #story-image{display:block;width:100%;height:min(45dvh,350px);object-fit:contain;border:0}
-.reading-stills #story-caption{white-space:pre-line;margin:0;padding:.55em 1em .7em;color:#f6eede;font:inherit;font-size:var(--type-body);line-height:1.55;background:#25221d;text-align:left}
+.reading-stills #story-caption{white-space:pre-line;margin:0;padding:.55em 1em .7em;min-height:calc(4lh + 1.25em);color:#f6eede;font:inherit;font-size:var(--type-body);line-height:1.55;background:#25221d;text-align:left}
 #story-pages{display:flex;align-items:center;gap:.5em;justify-content:center;flex-wrap:wrap;padding:.4em 0}
 #story-pages button{margin:0}
+#page-index{min-width:4em;text-align:center;font-variant-numeric:tabular-nums}
+#story-pages #page-play{min-width:5.5em}
+#story-pages :is(#page-back,#page-next){min-width:2.6em;min-height:2.4em;font-size:var(--type-body)}
 .report-place{float:right;width:clamp(100px,22%,200px);aspect-ratio:16/9;object-fit:cover;margin:0 0 .6em 1em}
 .report-prose{display:flow-root}
-@media (orientation:landscape) and (max-height:520px){
-  .reading-stills #story-still{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center}
-  .reading-stills #story-image{height:auto;max-height:47dvh}
-  .reading-stills #story-caption{background:transparent}
+@media (orientation:landscape) and (max-height:620px){
+  .reading-stills #story-still{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center}
+  .reading-stills #story-image{height:44dvh}
+  .reading-stills #story-caption{min-height:calc(5lh + 1.25em);padding-inline:.7em;display:grid;align-content:center;background:transparent}
+}
+@media (orientation:landscape) and (max-height:620px) and (max-width:720px){
+  .front-story.reading-stills{padding:6px 10px}
+  .reading-stills .story-head{margin-bottom:5px}
+  .reading-stills #story-still{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
 }
 
 /* Full utterances stay readable in the two columns above the free reply. */

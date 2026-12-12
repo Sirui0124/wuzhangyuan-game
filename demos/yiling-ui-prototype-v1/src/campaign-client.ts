@@ -47,6 +47,19 @@ export class CampaignClient{
  }
  async act(path:string,payload:Record<string,unknown>={},draft?:SentDraft){if(!this.session)throw Error('军情尚未读取。');if(this.pending)throw Error('上次回执待核实，请先重试。');return this.execute({path,draft,body:{...payload,scenarioId:this.session.scenarioId,requestId:crypto.randomUUID(),expectedRevision:this.session.revision}});}
  async retry(){if(!this.pending)throw Error('没有待核实请求。');return this.execute(this.pending);}
+ async stopQuestion(){
+  const current=this.pending;
+  if(!this.busy||current?.path!=='chat')return;
+  const {scenarioId,requestId,expectedRevision}=current.body;
+  // Clearing pending locally could lose a reply already being saved.
+  try{
+   const response=await fetch('/api/campaign/stop-question',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({scenarioId,requestId,expectedRevision}),signal:AbortSignal.timeout(5000)});
+   if(!response.ok||!(await response.json()).stopped)throw Error();
+  }catch{
+   if(this.busy&&this.pending===current)throw Error('尚未确认停止，请稍后重试。');
+  }
+ }
  private async execute(m:Mutation){if(this.busy)throw Error('请等上一道回执。');this.pending=m;localStorage.setItem('yiling-shared-pending-'+m.body.scenarioId,JSON.stringify(m));this.busy=true;this.error='';this.changed();
   try{const s=await this.post(m.path,m.body);this.pending=null;localStorage.removeItem('yiling-shared-pending-'+m.body.scenarioId);return s;}catch(e){if((e as {definite?:boolean}).definite){this.pending=null;localStorage.removeItem('yiling-shared-pending-'+m.body.scenarioId);}this.error=(e as Error).message;throw e;}finally{this.busy=false;this.changed();}
  }

@@ -22,7 +22,7 @@ test('continuous assessments preserve nonstandard integer amounts through order,
     until(s,()=>s.current.id==='JT-151');s.advance();assert.equal(s.below,7600);new JietingSession(story,s.snapshot(),{aiEnabled:true});
     until(s,()=>s.current.id==='JT-OPEN-R2');s.state.draft='前次先到的队伍继续守路，两处仍得补足，另派一队便不用从正面抽人。';const second=parse(s,raw(s,4000));assert.ok(s.submit(second));s.advance();
     assert.equal(s.state.roundResults[2].troops,1400);until(s,()=>s.current.effects?.some(e=>e.type==='round-order'));assert.match(s.current.text,/一千四百/);
-    s.advance();until(s,()=>s.current.id==='JT-R2-ARRIVAL');s.advance();assert.equal(s.below,9000);const restored=new JietingSession(story,s.snapshot(),{aiEnabled:true});assert.equal(restored.below,9000);
+    s.advance();until(s,()=>s.current.id==='JT-R2-ARRIVAL');assert.match(s.current.text,/一千四百人/);assert.equal(s.below,7600);s.advance();assert.equal(s.below,9000);const restored=new JietingSession(story,s.snapshot(),{aiEnabled:true});assert.equal(restored.below,9000);
     const bad=s.snapshot();bad.roundResults[2].troops=4000;assert.throws(()=>new JietingSession(story,bad),/人数/);
 });
 test('the full integer range is accepted, invalid values retry, partial concern caps at 3000, final target caps exact shortfall',()=>{

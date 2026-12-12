@@ -5,6 +5,8 @@ const topics = {
  fu: ['bear_witness', 'tell_in_person','bring_back_news','remember_names','commemorate'],
 };
 const fieldPlaces={ma:'驿卒带路找到马良的地方',camp:'接应队同旧营守军会合的地方',fu:'傅肜最后坚守的阵地'};
+const maHomeReport='马良回营，亲自向军侯报了沿途的见闻。说到那处岔路，他又问了一句：“下回大营再迁，能不能留个人在那里接信？”';
+const fuHomeReport='傅肜回到营里，亲口讲了旧部留在后阵的经过。军侯问谁先跟他留下。傅肜说：“我那时正面朝陛下。等我回过头，他们都在了。”';
 for(const kinds of Object.values(topics))kinds.push('mark_place');
 
 export const storyClassification = '若authority提供story，另给storyIntents数组，无托付时为[]，与outcome并列，每项{kind,quote}，quote逐字引用这次玩家自己的原文。根据意思理解新比喻、同义、托谁转述或先后安排，可以组合。只收实际请求、提出的可行办法或直接询问目击情况，假称已办、否定、单纯引用或远期假设不用。马良：ask_last_seen询问驿卒最后见闻，find_party小队找人送撤令核路、让本人自行撤，escort_party随驿卒实际护送。旧营：camp_roll约前后队谁先归营谁先点报自己带回来的人，双方都归营再核对，包括合册、清点或各报伤员的自由说法。此类明确提前交代可在尚未归营时约定。分批撤离、用火把等联络不等于点人，不要据此填camp_roll；约定信号填camp_signal。约好前队实际在岔路等候并带后队认路填camp_guide。请马良本人回来再报用ma_self_report，不能另托旁人。front_word托援队让冯习知道前队平安，check_witnesses向回来的张南或同行人核对分开时的见闻。傅肜：bear_witness托别人把旧部的事带回，tell_in_person请傅肜自己回去讲述，remember_names请求核对并记下阵亡旧部的姓名或当日见闻，commemorate相约祭奠旧部；日后的祭奠先记相约。不知道的名字和地点留白，不能把日后收殓当作已经安排。可表达条件，不能据此执行未来军令。三路通用bring_back_news：玩家要求实际到过现场的人查验、记录、回营复报人员处境，可以与其他安排合并。mark_place用于请到场者在确认的位置留下辨认记号，单纯询问先前是否留过记号不算新的要求。不得借此改变原有outcome或放宽说服条件。';
@@ -116,7 +118,7 @@ export function requestStory(s, front, intents, text='') {
    if (kind==='front_word' && stage(s,'rear')!=='holding') { answers.push('冯习已经脱险，往旧营捎信的队伍会与他错过。');continue; }
   }
   if(kind==='camp_guide'&&(stage(s,'front')!=='holding'||stage(s,'rear')!=='holding')){answers.push('两队已有一队先撤了，这趟赶不上在分开前留人引路。');continue;}
-  if(kind==='camp_signal'&&(stage(s,'front')!=='holding'||stage(s,'rear')!=='holding')){answers.push('两队已经离开原来的位置，这趟没法再当面约营口的信号。');continue;}
+  if(kind==='camp_signal'&&(stage(s,'front')!=='holding'||stage(s,'rear')!=='holding')){answers.push(stage(s,'front')!=='holding'&&stage(s,'rear')!=='holding'?'两队都已撤出旧营，这趟用不上营口的信号了。':'有一队已经撤出旧营了，这时候再约营口的信号，赶不上了。');continue;}
   if (kind==='tell_in_person' && !s.facts.withdrawalAccepted && s.fronts.fu.status!=='home') { answers.push('傅肜还没答应回去亲口讲这件事。');continue; }
   const key=kind==='bring_back_news'?front+'_news':kind==='mark_place'?front+'_mark':kind;
   if(kind==='mark_place'&&!book.requests[key]&&s.fronts[front].status!=='holding'){
@@ -125,7 +127,7 @@ export function requestStory(s, front, intents, text='') {
   if(kind==='tell_in_person'&&s.fronts.fu.status==='home'&&!book.requests[key]?.done){
    const reply='傅肜已在营里，军侯听他亲口讲了旧部怎样守到最后。';
    book.requests[key]={round:s.round,done:true,reply};
-   note(s,'fu','fu_told',reply,s.round+1);answers.push(reply);continue;
+   note(s,'fu','fu_told',fuHomeReport,s.round+1);answers.push(reply);continue;
   }
   if (book.requests[key]) { answers.push(book.requests[key].reply);continue; }
   let reply;
@@ -139,7 +141,7 @@ export function requestStory(s, front, intents, text='') {
    case 'commemorate':reply='营中记下了这份心意：等有了机会，祭一祭留在后阵的弟兄。';break;
    case 'remember_names':reply=s.fronts.fu.status==='home'?'傅肜已在营里，军侯可以当面听他核对旧部名姓；记不准的先空着。':'接应的人会向傅肜核对旧部的名姓，只记他能确认的。能不能回去收殓，还没有消息。';break;
    case 'ask_last_seen': reply='驿卒回忆，上回与马良分开时，随行的人还跟着他；后来的去向，他没亲眼看见。';break;
-   case 'find_party': reply=s.fronts.ma.located?'撤令已经送达。马良和随员能否自己走出险处，要等各自的回报。':'驿卒认得旧路，愿带人去找。还须确认探路军令，撤令才能送到马良手里。';break;
+   case 'find_party': reply=s.fronts.ma.located?'撤令已经送达。马良和随员能否自己走出险处，要等各自的回报。':'驿卒愿意领路，正在营里等随行的人。探路的人可以带上撤令，护送的人也能跟他去。';break;
    case 'escort_party':reply=s.fronts.ma.located?'马良一行的位置已有确报，护送仍要等队伍实际到场。':'驿卒愿给护送队领路。营里还要点定随他出发的人。';break;
    case 'front_word':reply=stage(s,'front')==='home'?'张南托下一支从营里去旧营的队伍告诉冯习，前队已经平安到营。':'话先定下。等张南带前队进了营，若冯习还在旧营，就请下一趟去的人给他捎信。';break;
    case 'check_witnesses':reply=stage(s,'front')==='home'?'张南去问一同回来的前队，等他们把分开时的见闻对一遍。':'等前队进营，张南会问问同行的人，分开时各自看见了谁。';break;
@@ -249,7 +251,7 @@ export function recoverFuRecord(s){
  }
  const promise=book.requests.tell_in_person;
  if(promise&&!promise.done&&fu.status==='home'){
-  promise.done=true;promise.reply='傅肜回到营里，亲口讲了旧部留在后阵的经过。';
+  promise.done=true;promise.reply=fuHomeReport;
   note(s,'fu','fu_told',promise.reply,Math.max(promise.round+1,fu.homeRound??s.round));
  }
 }
@@ -294,7 +296,7 @@ export function recoverRouteRequests(s){
   const ma=s.fronts.ma.stages[0];
   if(ma.status==='home'){
    book.requests.ma_self_report.done=true;
-   note(s,'ma','ma_self_report_home','马良回营，亲自把这趟联络途中见过的事报给了军侯。',Math.max(ma.homeRound??s.round,news.round+1));
+   note(s,'ma','ma_self_report_home',maHomeReport,Math.max(ma.homeRound??s.round,news.round+1));
   }
  }
 }
@@ -304,7 +306,7 @@ export function storyRound(s,before) {
  const r=b.requests;
  const personal=r.ma_self_report;
  if(personal&&!personal.done&&s.fronts.ma.stages[0].status==='home'){
-  personal.done=true;fin(s,'ma_self_report','ma','ma_self_report_home','马良回营，亲自把这趟联络途中见过的事报给了军侯。');
+  personal.done=true;fin(s,'ma_self_report','ma','ma_self_report_home',maHomeReport);
  }
  const signal=r.camp_signal,frontBatch=s.fronts.camp.stages[0];
  if(signal&&!signal.done&&before.fronts.camp.stages.every(st=>st.status==='holding')&&
@@ -327,7 +329,7 @@ export function storyRound(s,before) {
   const frontHome=stage(s,'front')==='home',rearHome=stage(s,'rear')==='home';
   if(frontHome&&rearHome){
    rollCall.done=true;
-   fin(s,'camp_roll','camp','camp_roll_both','张南点过前队，冯习也来报后队。两边的名单在营里对上了，后队带回的伤兵也有人应名。');
+   fin(s,'camp_roll','camp','camp_roll_both','点到一名伤兵，抬担架的替他应了声“到”。冯习叫军吏先别往下念。等了片刻，担架上那人自己应了一声。点完最后一人，张南和冯习把两队的名册对过了。');
   }else if(frontHome||rearHome){
    const key=frontHome?'camp_roll_front':'camp_roll_rear';
    const text=frontHome?'张南先到，在营里点过自己带回的人。后队那一栏给冯习留着。':'冯习先报了跟他回来的伤兵。前队那一栏留给张南，营里还没替他填。';
@@ -400,7 +402,7 @@ export function storyRound(s,before) {
  }
  if(r.tell_in_person&&fu.status==='home'&&!r.tell_in_person.done){
   r.tell_in_person.done=true;
-  fin(s,'tell_in_person','fu','fu_told','傅肜回到营里，亲口讲了旧部留在后阵的经过。');
+  fin(s,'tell_in_person','fu','fu_told',fuHomeReport);
  }
  if(r.bear_witness&&!r.bear_witness.done){
   const req=r.bear_witness;

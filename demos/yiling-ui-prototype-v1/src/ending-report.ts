@@ -37,17 +37,17 @@ export const ENDING_STORIES: Record<Front, {name:string; title:string; image:str
  },
  cheng:{name:'程畿',title:'末船',image:'river',caption:'江上撤路',
   before:'夷陵兵败，程畿乘船沿江往上游撤退。有人劝他，吴军已经追来了，趁现在轻装离开，还来得及。程畿说，他从军以来，从没在敌人面前逃过，这次跟随陛下出征，更不能临危逃走。吴军追上了程畿的船，他亲自持戟迎战。交战中有吴船倾覆，随后大批吴军赶到，一同围攻程畿。',
-  saved:'伤员转出了险处，程畿所在的末船也摆脱了吴船。船上的人收起兵器，又能一心划桨，沿江向上游走了。',
+  saved:'伤员都换过了船。方才站不起来的那人刚坐稳，船身一晃，他反手一把拉住了扶他的人。程畿的末船也甩开了追兵，跟着船队往上游去了。',
   waiting:'吴船从四面围上来，程畿持戟迎战，死在船上。末船没能冲出去，同行的伤员也没能转走。',
   partial:{
-   wounded:'伤员已经转走。程畿和末船上的人仍被吴船围住。程畿持戟迎战，吴军越聚越多，他最终战死在船上。',
+   wounded:'伤员都换过了船。有人腾出身边的空处，问程祭酒坐哪儿。程畿还在末船上，吴船越围越多，他最终战死在船上。',
    rear:'程畿和末船上的人甩开了追兵，得以继续西行。同行的伤员却还困在江上，靠他们自己，很难追上船队。'
   }
  },
  du:{name:'杜路 · 刘宁',title:'围中来信',image:'camp',caption:'被围营地',
   before:'吴军攻破蜀军连营，杜路、刘宁所部被围，和大军断了联系。两人想带部众突围，营中却有伤兵不能自己走，留下的粮食也快吃完了。一名士卒从围中逃出，向大营报信，说营外还有一条窄道可以通行。',
-  saved:'杜路、刘宁带着部众穿过窄道。走得动的人轮流抬伤兵，等最后一副担架也出了包围，两位将领才让众人停下来歇脚。',
-  waiting:'报信的士卒走出了包围，杜路、刘宁却没能带部众从窄道撤出。营中粮食将尽，两人走投无路，向吴军请降。'
+  saved:'刘宁回到帐口，才叫了一声，里头就有个伤卒应他：“我没睡。”两只鞋他早穿好了。杜路、刘宁带着部众穿过窄道，等最后一副担架出了包围，才叫大伙儿歇脚。',
+  waiting:'报信的士卒走出了包围。帐里，伤卒把两只鞋摆在脚边，鞋尖朝着门，等刘宁来叫他。直到粮食将尽，杜路、刘宁也没能带部众突围，最终向吴军请降。'
  },
  wang:{name:'王甫',title:'退军之中',image:'valley',caption:'秭归方向',
   before:'王甫曾任荆州议曹从事，此次随刘备东征。夷陵兵败，他和同行的伤员随军往秭归撤退。各营退下来的兵马挤在一条路上，王甫的亲随被人群隔开，再回头时，已看不见王甫一行。此后大营也没有收到这一队人撤出的消息。',
@@ -56,10 +56,10 @@ export const ENDING_STORIES: Record<Front, {name:string; title:string; image:str
  },
  huang:{name:'黄权',title:'江北归路',image:'river',caption:'江北渡口',
   before:'东征前，黄权曾提醒刘备，蜀军顺流而下，进兵容易，一旦兵败，想逆水退回来就难了。他请命领兵先行，刘备却亲率大军走江南，命黄权统领江北诸军。南岸兵败后，吴军截断了黄权的归路。黄权派人过江求船，安排部众分批渡江，自己留在北岸，和最后一批将士一同掩护。',
-  saved:'先行的将士渡到了南岸，黄权和守渡口的人也过了江。两批人在这一岸重新聚齐，黄权又能领着自己的部众一道西撤。',
+  saved:'黄权和江北的两批将士都渡到了南岸。能靠船的地方窄，先上岸的下到浅水里，一条船一条船地接。人都上了岸，黄权才领着他们往西走。',
   waiting:'江北诸军没能渡江，归蜀的路也已断绝。黄权率部降魏。蜀中有司请收拿他的妻儿，刘备说，是自己负了黄权，仍照旧对待黄家。',
   partial:{
-   first:'先行的将士渡到了南岸。黄权和留下掩护的人困在江北，归蜀的路已经断了。后来黄权率身边余部降魏，从此与先渡江的部下分属两国。',
+   first:'先渡江的将士照黄权的吩咐，守在南岸招呼来船。他们一直没等到黄权。归路断绝，黄权率留在江北的余部降魏，从此与先渡江的部下分属两国。',
    rear:'黄权和掩护渡口的将士过了江。到南岸点人，原先安排先渡的那一批却不在。黄权自己有了归路，部众仍分在两岸。'
   }
  }
@@ -140,7 +140,7 @@ export function endingMarkup(s:Session){
  const m=endingModel(s);
  return `<div class="ending-topbar"><div><span class="ending-chapter">肆</span><span>夷陵 · 战后军报</span></div><div class="ending-brief"><span>历时 <b>${s.round*2}</b> 时辰</span><span>脱险 <b>${m.complete}</b> / ${m.total} 路</span><button type="button" data-ending-close aria-label="关闭结局军报">合卷 <span aria-hidden="true">×</span></button></div></div>
  <div class="ending-book"><aside class="ending-roster"><div class="ending-book-title"><h1 id="ending-heading">归人录</h1><p>${m.complete===m.total?(m.total===8?'八路人马都已脱险。':'各路俱已脱险。'):m.saved.length?'已有将士脱险。还有些人，营里没等到他们撤出的消息。':'直到收兵，营里也没等到一路脱险的消息。'}</p></div><nav class="ending-tabs" role="tablist" aria-label="人物与祭告" aria-orientation="vertical">${m.routes.map((r,i)=>`<button type="button" role="tab" id="ending-tab-${r.id}" aria-controls="ending-panel-${r.id}" aria-selected="${i===0}" tabindex="${i===0?0:-1}" data-ending-select="${r.id}"><span>${r.story.name}</span><small class="${r.complete?'is-safe':'is-waiting'}">${routeTag(r)}</small></button>`).join('')}<button type="button" role="tab" id="ending-tab-memorial" aria-controls="ending-panel-memorial" aria-selected="false" tabindex="-1" data-ending-select="memorial" class="ending-memorial-tab"><span>记取牺牲</span></button></nav></aside>
- <div class="ending-pages">${m.routes.map(routePage).join('')}<section id="ending-panel-memorial" class="ending-page" role="tabpanel" aria-labelledby="ending-tab-memorial" hidden><figure class="ending-art art-memorial"><img src="./art/ending/camp.png" alt="军帐中的灯火"><figcaption>后阵 · 旧部</figcaption></figure><article class="ending-prose ending-memorial"><div class="ending-page-label"><span>夷陵 · 祭告</span></div><p class="ending-name">留在这一夜的人</p><h2>记取牺牲</h2>${s.fronts.fu?'<h3>傅肜旧部</h3><p>帐里点了灯，祭告夷陵这一夜的死者。随傅肜留下断后的那一队，接应赶到前就已全数战死。</p>':''}${m.fallen.length?`<ul class="ending-stage-list">${m.fallen.map(stageLine).join('')}</ul>`:''}${memorialAccount(s)}<h3>接应将士</h3><div class="ending-losses"><div><b>${s.dead}</b><span>阵亡</span></div><div><b>${s.wounded}</b><span>负伤</span></div></div><div class="ending-page-foot"><span>接应营录</span><span class="ending-seal" aria-hidden="true">祭</span></div></article></section>
+ <div class="ending-pages">${m.routes.map(routePage).join('')}<section id="ending-panel-memorial" class="ending-page" role="tabpanel" aria-labelledby="ending-tab-memorial" hidden><figure class="ending-art art-memorial"><img src="./art/ending/camp.png" alt="军帐中的灯火"><figcaption>后阵 · 旧部</figcaption></figure><article class="ending-prose ending-memorial"><div class="ending-page-label"><span>夷陵 · 祭告</span></div><p class="ending-name">留在这一夜的人</p><h2>记取牺牲</h2>${s.fronts.fu?'<h3>傅肜旧部</h3><p>帐里点了灯，祭告夷陵这一夜的死者。后阵的消息传到营里时，随傅肜留下断后的弟兄已经全数战死。</p>':''}${m.fallen.length?`<ul class="ending-stage-list">${m.fallen.map(stageLine).join('')}</ul>`:''}${memorialAccount(s)}<h3>接应将士</h3><div class="ending-losses"><div><b>${s.dead}</b><span>阵亡</span></div><div><b>${s.wounded}</b><span>负伤</span></div></div><div class="ending-page-foot"><span>接应营录</span><span class="ending-seal" aria-hidden="true">祭</span></div></article></section>
  <div class="ending-pagination"><button type="button" data-ending-step="-1" aria-label="上一页">← 上一页</button><span data-ending-count>01 / ${String(m.total+1).padStart(2,'0')}</span><button type="button" data-ending-step="1" aria-label="下一页">下一页 →</button></div></div></div>`;
 }
 export function bindEnding(root:HTMLElement){

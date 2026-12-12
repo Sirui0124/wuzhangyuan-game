@@ -15,12 +15,13 @@ test('战报以本轮实况解释行军、部分撤出和归营，重读不更�
  assert.deepEqual(s.fronts.camp.stages.map(g=>g.status),['safe','holding']);
  const brief=roundBrief(s.lastReport);
  assert.match(brief,/张南与前队已经脱险，正在回营/);
+ assert.match(brief,/冯将军伤着没有/);
  assert.match(brief,/冯习与后队伤兵这一轮仍未撤出/);
  assert.doesNotMatch(brief,/缺掩护|等人掩护|脱险率|[%％]/);
  assert.equal(roundBrief(JSON.parse(JSON.stringify(s.lastReport))),brief);
  settle(s);
  assert.equal(s.fronts.camp.stages[0].status,'home');
- assert.doesNotMatch(roundBrief(s.lastReport),/张南与前队已经脱险，正在回营/);
+ assert.doesNotMatch(roundBrief(s.lastReport),/张南与前队已经脱险，正在回营|冯将军伤着没有/);
 });
 function supported(task,legacy=false){const s=fresh({seed:731});if(legacy){delete s.crisisRevision;for(const r of Object.values(s.fronts))delete r.crisisTuning.suppressEffect;}orders(s,[order('rescue',500),order(task,300)]);settle(s);prepareSettlement(s);return s;}
 

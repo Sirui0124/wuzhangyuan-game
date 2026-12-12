@@ -1823,7 +1823,7 @@
       "act": 2,
       "scene": "jieting_mountain_path",
       "speaker": "军吏",
-      "text": "回话带给王将军。若有援兵，就跟着领队下去，等人到了营中再来复命。",
+      "text": "把回话带给王将军。山下究竟有多少人，等领队点清了再来报。",
       "next": "JT-150",
       "source": "doxcnS40Z4gPTg74scl1HWpao4c",
       "sourceText": "军吏：回话带给王将军。若有援兵，就跟着领队下去，等人到了营中再来复命。"
@@ -1845,7 +1845,7 @@
       "act": 2,
       "scene": "jieting_mountain_path",
       "speaker": "旁白",
-      "text": "我把回话带到坡脚，听王平分派人手。哪处该补，哪处得留，我一一记下。若有援兵，还得等领队点清人数才好回报。",
+      "text": "我把回话带到坡脚，听王平分派人手。哪处添了人，哪处还缺人，我一一记下，等领队把人数点清。",
       "next": "JT-R2-REPORT",
       "source": "doxcnVswUuH6eHGrarAS6LzpmWd",
       "sourceText": "旁白：我把马谡的回话转告王平，又留在坡脚听他安排。该补到哪处、该留在哪处，我都问清记下；若有援兵，等领队清点完到营的人数，我才带回报上山。",
@@ -2021,7 +2021,7 @@
       "act": 2,
       "scene": "jieting_wangping_camp",
       "speaker": "传令军士",
-      "text": "山下已经到营{below}人。各队的去处按已传下来的军令安排，人数与领队的回报对过了。",
+      "text": "我跟领队核过了，山下一共{below}人。你瞧，哪一队守在哪儿，这上头都写着。",
       "next": "JT-R2-PREPARE",
       "effects": [
         {
@@ -2501,7 +2501,7 @@
       "act": 2,
       "scene": "jieting_wangping_camp",
       "speaker": "我",
-      "text": "领队正在安排，你跟着护送的人走，别抢在前面。",
+      "text": "王将军正在安排。等他定了再走，先别冒着箭过去。",
       "next": "JT-187",
       "source": "doxcnGjHQ89dc1lOAhNr52lfTHg",
       "sourceText": "我：领队正在安排，你跟着护送的人走，别抢在前面。",
@@ -2512,6 +2512,10 @@
             "value": true
           },
           "text": "我来送回令，等领队点过人数，还得上去一趟。"
+        },
+        {
+          "when": { "gate": "water-order-pending" },
+          "text": "领队正在安排。等护送的人到了再走，别抢在前面。"
         }
       ]
     },
@@ -2521,7 +2525,7 @@
       "act": 2,
       "scene": "jieting_wangping_camp",
       "speaker": "取水军士",
-      "text": "我又不傻。倒是你，来回跑得脸都白了，等有水了，先给你留一碗。",
+      "text": "好，我在这儿等。你也歇口气，来回跑得脸都白了。",
       "next": "JT-R2-ARRIVAL",
       "source": "doxcnGonSk1b3kj5vcJLjtTIoYf",
       "sourceText": "取水军士：我又不傻。倒是你，来回跑得脸都白了，等有水了，先给你留一碗。",
@@ -2532,6 +2536,10 @@
             "value": true
           },
           "text": "那先喝一碗。你来回跑得脸都白了，别还没到山上，人先倒了。"
+        },
+        {
+          "when": { "gate": "water-order-pending" },
+          "text": "我又不傻。倒是你，来回跑得脸都白了，等有水了，先给你留一碗。"
         }
       ]
     },
@@ -2541,7 +2549,13 @@
       "act": 2,
       "scene": "jieting_mountain_path",
       "speaker": "传令军士",
-      "text": "本次军令已经送到；若有增派的兵，领队也已清点到营人数，回报在这里。",
+      "text": "王将军接了令。这回没添兵，山下还是那{below}人。回报你带上。",
+      "textVariants": [
+        {
+          "when": { "gate": "r2-dispatched" },
+          "text": "正找你呢。领队刚点完，这回下来的{reinforcements}人，一个不少。回报拿好，别落下了。"
+        }
+      ],
       "next": "JT-189",
       "effects": [
         {
@@ -2639,7 +2653,7 @@
       "act": 2,
       "scene": "jieting_wangping_camp",
       "speaker": "传令军士",
-      "text": "跟先前一样，由王将军带着，进退听马将军的令。人数也已经对过，你照实报就是。",
+      "text": "照旧。人到了坡脚，归王将军带。什么时候进，什么时候退，听马将军的令。",
       "next": "JT-195",
       "source": "doxcnsX40UKzfTQvIcSXiObNk3c",
       "sourceText": "传令军士：跟先前一样，由王将军带着，进退听马将军的令。人数也已经对过，你照实报就是。"
@@ -2910,7 +2924,7 @@
       "act": 2,
       "scene": "jieting_mountain_path",
       "speaker": "旁白",
-      "text": "我送令下山，再带王平的回话上去。若添了兵，领队点清人数，另送到营的回报。",
+      "text": "我把军令送到坡脚。领队报完人数，王平又叮嘱了我几句，我才动身上山。",
       "next": "JT-EXTRA-ENTRY",
       "source": "doxcnfVNprL04cESF8gzZM0CcHf",
       "sourceText": "旁白：最后一趟，我仍把军令送到王平手里，再带他的回话上山。若这回又添了兵，领队清点到营人数的回报也随后送来。",
@@ -3009,7 +3023,7 @@
       "act": 3,
       "scene": "jieting_masu_tent",
       "speaker": "旁白",
-      "text": "马谡没有立刻答话。他望了望山下，又转过头来看我。",
+      "text": "风又掀起图角。我伸手去按，马谡先按住了，把图转到我这边。",
       "next": "JT-223",
       "source": "doxcnvNVrbhh8cZru8ojUhYKMlU",
       "sourceText": "旁白：马谡没有立刻答话。他望了望山下，又转过头来看我。"
@@ -3021,6 +3035,16 @@
       "scene": "jieting_masu_tent",
       "speaker": "马谡",
       "text": "你来回跑了这几趟，下面的情形也看见了。说说吧，还想劝我什么？",
+      "textVariants": [
+        {
+          "when": { "chosen": "JT-O085" },
+          "text": "外头喊魏军打来了，你赶来告诉我，还没冲阵。如今你又跑了这几趟。你说，我还等下去么？"
+        },
+        {
+          "when": { "chosen": "JT-O093" },
+          "text": "认得这个圈么？上回你送图来，说探马只在这儿见了游骑。如今水路也吃紧了。你说，我还等下去么？"
+        }
+      ],
       "next": "JT-ROUTE-GATE",
       "source": "doxcno1YiqGpjP0Jthy6nMQHcjh",
       "sourceText": "马谡：你来回跑了这几趟，下面的情形也看见了。说说吧，还想劝我什么？"
@@ -3098,6 +3122,12 @@
       "scene": "jieting_masu_tent",
       "speaker": "马谡",
       "text": "拨兵下去，是为守路。如今连我也走，这山岂不白占了？再等等张郃。",
+      "textVariants": [
+        {
+          "when": { "flag": "failedLure" },
+          "text": "子均先前催我下山，我还想等张郃来。眼下魏军有了提防，这时候下山，还来得及么？"
+        }
+      ],
       "next": "JT-WITHDRAW-MODE",
       "source": "doxcn981pptzL5MJ7gU8CyCsU0f",
       "sourceText": "马谡：先前拨兵，是要稳住山下。如今连我也走，这座山便白占了。我还想等等，看张郃究竟来不来。"
@@ -3133,12 +3163,14 @@
           "id": "JT-O232",
           "text": "魏军一直沿着道路和水路逼近，再等下去，连下山的路都可能被他们截住。",
           "next": "JT-234",
+          "effects": [{ "type": "flag", "key": "withdrawalReason", "value": "road" }],
           "source": "doxcnVNxOJneOX6qJe5DZO3eoYd"
         },
         {
           "id": "JT-O233",
           "text": "山下已经列阵，也有人接您。请将军下去，带着大伙儿守吧。",
           "next": "JT-234",
+          "effects": [{ "type": "flag", "key": "withdrawalReason", "value": "reception" }],
           "source": "doxcnXEdRsrMXdWxOSIQOCN7Kph"
         }
       ]
@@ -3150,6 +3182,10 @@
       "scene": "jieting_masu_tent",
       "speaker": "马谡",
       "text": "我可以下去，可这么多人挤在山道上，敌军趁机来攻，谁挡在前面？",
+      "textVariants": [
+        { "when": { "flag": "withdrawalReason", "value": "road" }, "text": "山道若被截，山上的人就走不成了。可这么多人挤在路上，敌军趁机来攻，谁挡在前面？" },
+        { "when": { "flag": "withdrawalReason", "value": "reception" }, "text": "子均在坡脚接人，我知道。可这么多人挤在山道上，敌军趁机来攻，谁挡在前面？" }
+      ],
       "next": "JT-WITHDRAW-REPLY",
       "source": "doxcnhGXnrTSyFB46ycviufSY4c",
       "sourceText": "马谡：我可以下去，可这么多人挤在山道上，敌军趁机来攻，谁挡在前面？"
@@ -3557,7 +3593,7 @@
       "act": 3,
       "scene": "jieting_mountain_path",
       "speaker": "旁白",
-      "text": "我赶到坡脚，把山上带来的话告诉王平。",
+      "text": "我赶到坡脚，把山上带来的话告诉王平。旁边一个传令军士也在等王平的回话。",
       "next": "JT-267",
       "source": "doxcngg5wnzXIJq4BoUaclUV4Ah",
       "sourceText": "旁白：我赶到坡脚，把山上带来的话告诉王平。"
@@ -3568,7 +3604,7 @@
       "act": 3,
       "scene": "jieting_mountain_path",
       "speaker": "王平",
-      "text": "你带来的话还没对清，我不能就这么另外派人。先按原令接应，你随队走，别独自往山上跑。",
+      "text": "另派人接后队，这事我还不能应你。坡脚照原令接人。你跟传令的一道回帐，把这句话带给马将军。",
       "next": "JT-LAST-TASK",
       "source": "doxcnGOSLqGjmk1STnQgLx0zgsW",
       "sourceText": "王平：你带来的话还没对清，我不能就这么另外派人。先按原令接应，你随队走，别独自往山上跑。"
@@ -3653,7 +3689,7 @@
         },
         {
           "id": "guard-adjust",
-          "text": "先调整最后一队的安排。",
+          "text": "随传令军士回到山上，再跟马将军商量最后一队怎么走。",
           "next": "JT-LAST-TASK"
         }
       ]
@@ -3787,6 +3823,12 @@
       "scene": "jieting_evening_camp",
       "speaker": "取水军士",
       "text": "拿着。今日上上下下，你跑了多少趟？",
+      "textVariants": [
+        {
+          "when": { "gate": "water-bowl-promised" },
+          "text": "说好给你留一碗。水都换了两回了，你到底跑了多少趟？"
+        }
+      ],
       "next": "JT-332",
       "source": "doxcnHWFADNpxWDb9VhL0tCkPde",
       "sourceText": "取水军士：拿着。今日上上下下，你跑了多少趟？"
@@ -3831,6 +3873,16 @@
       "scene": "jieting_evening_camp",
       "speaker": "马谡",
       "text": "往后军报还是由你送。看不清就直说，别怕我问。",
+      "textVariants": [
+        {
+          "when": { "chosen": "lure-own-haste" },
+          "text": "往后军报还是你送。再看见敌骑掉头，就报敌骑掉头。出不出击，等我的令。"
+        },
+        {
+          "when": { "chosen": "lure-clear-leader" },
+          "text": "你去跟领队说一声，明日还叫他带队。你也别躲着我，往后军报还是你送。"
+        }
+      ],
       "next": "JT-336",
       "source": "doxcn7wXpYlbTNJenaFfOQxVAcc",
       "sourceText": "马谡：往后军报还是由你送。看不清就直说，别怕我问。"
@@ -4234,7 +4286,7 @@
       "act": 3,
       "scene": "jieting_masu_tent",
       "speaker": "马谡",
-      "text": "这一处还没说妥。人出了营，再想补救可就晚了。想清楚再来报。",
+      "text": "我还没把握让两边照这办法行事。人出了营，再想补救就晚了。先别派人。",
       "next": "JT-LURE-RETRY",
       "source": "doxcnGBxB1hIsL9VW8LtUI2UUwe",
       "sourceText": "马谡：这一处还没说妥。人出了营，再想补救可就晚了。想清楚再来报。"
@@ -4340,7 +4392,13 @@
       "act": 3,
       "scene": "jieting_lure_camp",
       "speaker": "旁白",
-      "text": "佯退的队伍已经出营。我按领队的吩咐，守在传令的位置，坡脚却还没有举起回旗。",
+      "text": "我跟着领队退到坡脚。王平那边举起了旗杆，旗面还卷着。侧路外，几匹魏军的马已经掉了头。",
+      "textVariants": [
+        {
+          "when": { "flag": "lureMethod", "value": "fixed" },
+          "text": "我们把几件营具撂在路边，跟着领队退到坡脚。王平那边举起了旗杆，旗面还卷着。侧路外的几匹马已经掉了头。"
+        }
+      ],
       "next": "JT-LURE-SIGNAL-WARNING"
     },
     {
@@ -4349,7 +4407,7 @@
       "act": 3,
       "scene": "jieting_lure_camp",
       "speaker": "领队军士",
-      "text": "等王将军的回旗到了，再传出击。下面还要接人，这会儿抢先动，既接不住自己人，也会让敌探看破。",
+      "text": "别光盯着那几匹马。王将军把旗展开，才算把人接齐了。你把这信儿传上山，马将军才好下令。",
       "next": "JT-LURE-SIGNAL"
     },
     {
@@ -4362,12 +4420,12 @@
       "options": [
         {
           "id": "lure-wait-signal",
-          "text": "等王平的回旗，再传出击。",
+          "text": "等王平把回旗展开，再往山上传信。",
           "next": "JT-LURE-SIGNAL-READY"
         },
         {
           "id": "lure-rush-signal",
-          "text": "怕敌军跑了，抢先传出击。",
+          "text": "旗杆已经举起来了。怕魏军退走，先把信号传上山。",
           "next": "JT-LURE-PREMATURE",
           "effects": [
             {
@@ -4385,7 +4443,7 @@
       "act": 3,
       "scene": "jieting_lure_camp",
       "speaker": "传令军士",
-      "text": "坡脚回旗到了！接应已经收好，照原令传下去。",
+      "text": "最后一个也进阵了！看，王将军的回旗！",
       "next": "JT-308"
     },
     {
@@ -4394,7 +4452,7 @@
       "act": 3,
       "scene": "jieting_lure_camp",
       "speaker": "旁白",
-      "text": "我抢先传出了出击的信号。山上的兵露出阵势，坡脚的佯退队伍却还没有收齐。敌探勒住马，看了一会儿，转身往回去了。",
+      "text": "我抢先把信号传上了山。山上的兵露出阵势，坡脚还有人没进阵。敌探勒住马，看了一会儿，转身往回去了。",
       "next": "JT-316"
     },
     {
@@ -4403,7 +4461,7 @@
       "act": 3,
       "scene": "jieting_lure_camp",
       "speaker": "旁白",
-      "text": "坡上的旗撤下几面，军士带着营具往下走，留下几件在路边。我跟着领队一路退到坡脚，进入王平留出的接应处。",
+      "text": "旗面迎风抖开。我把人已接齐的消息传上山。方才掉头的几匹马又出现在坡下，这回，后头跟着大队人马。",
       "next": "JT-309",
       "source": "doxcnxQeVz90LYN8YSJSr5xKeKg",
       "sourceText": "旁白：坡上的旗撤下几面，军士带着营具往下走，留下几件在路边。我跟着领队一路退到坡脚，进入王平留出的接应处。"
@@ -4414,7 +4472,7 @@
       "act": 3,
       "scene": "jieting_lure_camp",
       "speaker": "领队军士",
-      "text": "都进来，别堵着路口。到了这里就听令，谁也别再往回跑。",
+      "text": "往里让让，给王将军的人腾出地方！",
       "next": "JT-310",
       "source": "doxcnetZKk4fpJkoudhptaqAmfg",
       "sourceText": "领队军士：都进来，别堵着路口。到了这里就听令，谁也别再往回跑。"
@@ -4425,7 +4483,13 @@
       "act": 3,
       "scene": "jieting_lure_camp",
       "speaker": "探马",
-      "text": "敌探看过了！他们以为山上撤空了，正领着人上坡抢营！",
+      "text": "魏军上坡了！后头的大队也跟上来了！",
+      "textVariants": [
+        {
+          "when": { "flag": "lureMethod", "value": "fixed" },
+          "text": "魏军上坡了！前头的已经过了咱们撂下的营具！"
+        }
+      ],
       "next": "JT-311",
       "source": "doxcnVE86AfdpNppFmLWgXxYTTg",
       "sourceText": "探马：敌探看过了！他们以为山上撤空了，正领着人上坡抢营！"
@@ -4655,7 +4719,7 @@
             "flag": "lurePrematureSignal",
             "value": true
           },
-          "text": "出击的旗号传早了！敌探看见山上还有兵，后面的大队没有跟来。"
+          "text": "咱们的旗号传早了！敌探看见山上还有兵，后头的大队没跟来。"
         }
       ]
     },
@@ -4664,8 +4728,8 @@
       "kind": "line",
       "act": 3,
       "scene": "jieting_lure_camp",
-      "speaker": "马谡",
-      "text": "叫他们回来，不能再等了。各部准备下山。",
+      "speaker": "传令军士",
+      "text": "马将军有令，先把人收齐！方才是谁往山上传的信？将军叫他回帐。",
       "next": "JT-318",
       "source": "doxcnuj2D24OO8UhmOhJYBoL34i",
       "sourceText": "马谡：叫他们回来，不能再等了。各部准备下山。"
@@ -4676,7 +4740,7 @@
       "act": 3,
       "scene": "jieting_lure_camp",
       "speaker": "旁白",
-      "text": "传令军士赶去收人，等佯退的队伍收齐，才来复命。",
+      "text": "人收齐了。领队听完点报，先一步上了山。传令军士在等我。",
       "next": "JT-319",
       "source": "doxcn8xO9yKHBHGljfHlQDPXZF1",
       "sourceText": "旁白：传令军士赶去收人，等佯退的队伍收齐，才来复命。",
@@ -4704,10 +4768,57 @@
       "act": 3,
       "scene": "jieting_lure_camp",
       "speaker": "旁白",
-      "text": "山下又传来告急声，军士收起营具，随队转入守备下撤。",
-      "next": "JT-231",
+      "text": "我跟着传令军士回到山上。领队站在帐外，见我过来，把帐帘掀开了。",
+      "next": "JT-LURE-ACCOUNT",
       "source": "doxcn3Q5tSzC7ahSgUZcTjNCEcP",
       "sourceText": "旁白：山下又传来告急声，军士收起营具，随队转入守备下撤。"
+    },
+    {
+      "id": "JT-LURE-ACCOUNT",
+      "kind": "line",
+      "act": 3,
+      "scene": "jieting_masu_tent",
+      "speaker": "马谡",
+      "text": "你往山上传信的时候，子均那面旗展开了没有？",
+      "next": "JT-LURE-ANSWER"
+    },
+    {
+      "id": "JT-LURE-ANSWER",
+      "kind": "choice",
+      "act": 3,
+      "scene": "jieting_masu_tent",
+      "speaker": "",
+      "text": "",
+      "options": [
+        {
+          "id": "lure-own-haste",
+          "text": "没有。我看那几匹马掉头，怕他们跑了，就抢先报了。",
+          "next": "JT-LURE-HASTE"
+        },
+        {
+          "id": "lure-clear-leader",
+          "text": "没有。领队叫我等，是我没听。求将军别责罚他。",
+          "next": "JT-LURE-LEADER"
+        }
+      ]
+    },
+    {
+      "id": "JT-LURE-HASTE",
+      "kind": "line",
+      "act": 3,
+      "scene": "jieting_masu_tent",
+      "speaker": "马谡",
+      "text": "我也怕他们跑了。你这一声传上来，我还当子均已经把人接齐了。",
+      "next": "JT-231"
+    },
+    {
+      "id": "JT-LURE-LEADER",
+      "kind": "line",
+      "act": 3,
+      "scene": "jieting_masu_tent",
+      "speaker": "马谡",
+      "text": "他刚从这里出去。进来头一句，就说是他没看住你。",
+      "next": "JT-231"
     },
     {
       "id": "JT-368",
@@ -5026,7 +5137,7 @@
       "act": 3,
       "scene": "jieting_masu_tent",
       "speaker": "旁白",
-      "text": "军士将我带出营门，画面暗下。",
+      "text": "军士押着我走出营门。",
       "next": "JT-END-EXECUTION",
       "source": "doxcnVx0MSwgRvyKAVp2BIOdONe",
       "sourceText": "旁白：军士将我带出营门，画面暗下。"

@@ -16,7 +16,8 @@ export function jietingView(s: JietingSession, media: Media, v: JietingViewState
     const situationLabel = n.id === 'JT-ROUTE-CHOICE'
         ? `军情 · 山下 ${s.below.toLocaleString('zh-CN')} 人 / 山上 ${s.above.toLocaleString('zh-CN')} 人`
         : '军情';
-    const hud = `<header class="game-hud dialogue-hud"><div class="dialogue-place"><span>街亭 · ${esc(sceneNames[n.scene])}</span></div><nav>${btn('camp', '山麓驻营')}${n.act > 1 ? btn('situation', situationLabel) : ''}${btn('records', '记录')}${btn('save', '存档')}${btn('pause', '菜单')}</nav></header>`;
+    const campLabel = n.act > 1 || n.kind === 'ending' ? '回看驻营往事' : '山麓驻营';
+    const hud = `<header class="game-hud dialogue-hud"><div class="dialogue-place"><span>街亭 · ${esc(sceneNames[n.scene])}</span></div><nav>${btn('camp', campLabel)}${n.act > 1 ? btn('situation', situationLabel) : ''}${btn('records', '记录')}${btn('save', '存档')}${btn('pause', '菜单')}</nav></header>`;
     const speaker = feedback?.speaker ?? n.speaker;
     const portrait = speakerPortrait[speaker] ?? (n.scene === 'jieting_masu_tent' && n.kind !== 'ending' ? 'masu' : n.scene === 'jieting_wangping_camp' && n.kind !== 'ending' ? 'wangping' : '');
     const pair = n.scene === 'jieting_camp' && ['马谡', '王平'].includes(speaker);

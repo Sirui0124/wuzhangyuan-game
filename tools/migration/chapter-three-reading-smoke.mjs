@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 
 const base = process.env.GAME_BASE || 'http://127.0.0.1:8812';
-const out = resolve('outputs/chapter-three-integration-20261026/browser-reading');
+const out = resolve(process.env.CH3_READING_OUTPUT || 'outputs/chapter-three-integration-20261026/browser-reading');
 mkdirSync(out, { recursive: true });
 const storyPath = resolve('content/chapters/jieting/chapter-three.story.json');
 const source = readFileSync(storyPath, 'utf8');
@@ -14,17 +14,17 @@ const nodeById = new Map(story.nodes.map(n => [n.id, n]));
 const SAVE = 'jieting-chapter-three-v1';
 const pages = {
     'JT-002': [
-        '这一次，我到了街亭。《三国演义》里，马谡不听王平的劝，偏要上山扎营，后来被魏军断了水道，街亭失守，诸葛亮挥泪斩马谡。',
-        '读到这里时，我总觉得可惜。可现在，山下的帐篷才拆了一半，兵还在搬东西。这场仗还没打，我得想想办法。',
+        '街亭。我读《三国演义》时，总替马谡可惜。他不听王平的劝，上山扎营，叫魏军断了水。街亭一失，诸葛亮只好斩他。',
+        '可眼下，山下的帐才拆了一半。仗还没打。也许我还能做点什么。',
     ],
     'JT-151': [
-        '我把马谡的回话转告王平，又留在坡脚听他安排。',
-        '该补到哪处、该留在哪处，我都问清记下；若有援兵，等领队清点完到营的人数，我才带回报上山。',
+        '我把回话带到坡脚，听王平分派人手。',
+        '哪处添了人，哪处还缺人，我一一记下，等领队把人数点清。',
     ],
 };
 for (const [id, expected] of Object.entries(pages)) assert.equal(expected.join(''), nodeById.get(id).text, `${id} expected pages preserve source text`);
-assert.deepEqual(pages['JT-002'].map(p => [...p].length), [58, 49]);
-assert.deepEqual(pages['JT-151'].map(p => [...p].length), [22, 44]);
+assert.deepEqual(pages['JT-002'].map(p => [...p].length), [53, 29]);
+assert.deepEqual(pages['JT-151'].map(p => [...p].length), [17, 27]);
 const choices = { 'JT-Q1':'JT-O018', 'JT-Q2':'JT-O029', 'JT-Q3':'JT-O093', 'JT-Q4':'JT-O111', 'JT-R1-FIXED':'JT-O132', 'JT-R2-FIXED':'JT-O167' };
 const errors = [], results = [], mockRequests = [];
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -99,8 +99,8 @@ try {
 
     await page.reload({ waitUntil:'domcontentloaded' }); await expectPage('JT-002',1);
     assert.deepEqual(business(await saved()),business(openingStart));
-    await page.getByRole('button',{name:'线索',exact:true}).click();
-    assert.match(await page.locator('.game-modal').innerText(),/还没有收录线索/);
+    await page.getByRole('button',{name:'记录',exact:true}).click();
+    await page.locator('.game-modal').waitFor();
     await page.locator('[data-action=close-modal]').click(); await expectPage('JT-002',1);
     await page.getByRole('button',{name:'存档',exact:true}).click();
     await page.locator('[data-store-slot="1"]').click();
@@ -122,7 +122,7 @@ try {
     const records=await page.locator('.game-modal').innerText();
     assert.equal(records.split(nodeById.get('JT-002').text).length-1,1);
     await page.locator('[data-action=close-modal]').click();
-    results.push({case:'opening 58/49 pages; refresh, clues and manual save/load retain page 2; only complete read records full text once',pageLengths:[58,49]});
+    results.push({case:'opening pages; refresh, records and manual save/load retain page 2; only complete read records full text once',pageLengths:pages['JT-002'].map(line=>line.length)});
 
     await walk('JT-R1-FIXED'); await page.setViewportSize({width:1366,height:768});
     await assertFullOptions('JT-R1-FIXED','r1-options-1366.png');
@@ -144,12 +144,12 @@ try {
     assert.equal(current.sourceReadings['JT-151'].text,nodeById.get('JT-151').text);
     await page.reload({waitUntil:'domcontentloaded'});await page.locator('#game-root[data-node]').waitFor();
     current=await saved();assert.equal(below(current),10000);assert.equal(occurrences(current,nodeById.get('JT-151').text),1);
-    results.push({case:'R1 great result remains 5,000 below until both arrival pages are read; then 10,000 and one truthful-report W point',pageLengths:[22,44]});
+    results.push({case:'R1 great result remains 5,000 below until both arrival pages are read; then 10,000 and one truthful-report W point',pageLengths:pages['JT-151'].map(line=>line.length)});
 
     await walk('JT-R2-FIXED'); await assertFullOptions('JT-R2-FIXED','r2-options-1366.png');
     await advance('JT-O167'); await walk('JT-R3-FIXED');
     await assertFullOptions('JT-R3-FIXED','longest-options-1366.png');
-    assert.equal([...nodeById.get('JT-R3-FIXED').options.find(o=>o.id==='JT-O198').text].length,58);
+    assert.ok(story.nodes.flatMap(node=>node.options ?? []).every(option=>[...option.text].length<=58));
     await page.setViewportSize({width:1440,height:900}); await assertFullOptions('JT-R3-FIXED','longest-options-1440.png');
     assert.equal(createHash('sha256').update(readFileSync(storyPath,'utf8')).digest('hex'),sourceHash,'Smoke did not change story/options/version');
     assert.equal((await saved()).version,story.version);

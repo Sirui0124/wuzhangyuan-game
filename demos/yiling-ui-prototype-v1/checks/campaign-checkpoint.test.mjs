@@ -75,6 +75,32 @@ test('HTTP checkpoint/restore端点保留统一响应封装、来源和版本错
  }finally{await new Promise(resolve=>server.close(resolve));}
 }));
 
+test('停止等候只中止本局这次问话，迟来的回复不消耗次数或覆盖军令', {timeout:8000},async()=>fixture(async directory=>{
+ let entered,finish;
+ const started=new Promise(resolve=>{entered=resolve;});
+ const late=new Promise(resolve=>{finish=resolve;});
+ const r=createCampaignRuntime({...disabled,directory,routeModel:({signal})=>{entered(signal);return late;}});
+ const s=await r.session(),request=input(s),before=await raw(directory,s.scenarioId);
+ const attempt=r.act('chat',{...request,front:'camp',text:'冯将军，后队伤兵还有多少人要抬？'});
+ const signal=await started;
+ assert.equal(r.stopQuestion(input(s)),false);
+ assert.equal(r.stopQuestion({...request,expectedRevision:s.revision+1}),false);
+ assert.equal(r.stopQuestion({...request,scenarioId:randomUUID()}),false);
+ assert.equal(signal.aborted,false);
+ assert.equal(r.stopQuestion(request),true);
+ await assert.rejects(attempt,e=>e.notCommitted&&/已停止等候/.test(e.message));
+ assert.equal(signal.aborted,true);
+ assert.equal(r.stopQuestion(request),false);
+ assert.equal(await raw(directory,s.scenarioId),before);
+ const sent=await r.act('orders',{...input(s),orders:[O('sha','rescue',300)]});
+ finish({});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(await r.session(s.scenarioId),sent);
+ const next=await r.act('round',{...input(sent),trigger:'endRound'});
+ assert.equal(next.round,1);
+ assert.equal(next.messages.filter(m=>m.kind==='order').length,1);
+}));
+
 test('问话被明确拒绝时原军令与存档仍可用，重试结算不重复消耗',async()=>fixture(async(directory,r)=>{
  let s=await r.session();const cmd=O('sha','rescue',300);
  const before=await raw(directory,s.scenarioId);

@@ -65,7 +65,7 @@ function screen(area:Area,listener:string,line:Line,options='',tools=''){
   return `<main class="game-scene${choice?' meeting':''}" data-phase="${choice?'choice':'dialogue'}">${background(area)}${actor(line.speaker==='我'?listener:line.speaker)}${hud(placeName(area),tools)}
   <section class="dialogue-box ${choice?'scout-choice':'dialogue-advance'}" tabindex="0">
   <span class="dialogue-speaker">${e(line.speaker)}</span><span class="dialogue-reading"><span class="dialogue-text">${e(line.text)}</span></span>${options}</section>
-  ${choice?'':`<p class="dialogue-key-hint">${s.read?.next==='ending' && s.read.page===s.read.lines.length-1?'返回街亭':'点击画面'} · 空格</p>`}</main>`;
+  ${choice?'':`<p class="dialogue-key-hint">${s.read?.next==='ending' && s.read.page===s.read.lines.length-1?'返回街亭主线':'点击画面'} · 空格</p>`}</main>`;
 }
 function enterField(){
   clearRequest();s.phase='field';s.read=null;update();
@@ -171,6 +171,8 @@ function render(){
     // When I speak, keep the last person addressed in the shot.
     const previous=r.lines.slice(0,r.page).reverse().find(l=>l.speaker!=='我');
     renderCampPage(view,screen(r.area,previous?.speaker??r.listener,r.lines[r.page],'',r.visit?btn('field','回到营图'):''));
+    // On entry and after leaving the camp map, Space would otherwise reach the outer frame.
+    view.querySelector<HTMLElement>('.dialogue-advance')?.focus({preventScroll:true});
   }else if(s.phase==='stance'){
     renderCampPage(view,screen('tent','马谡',opening.at(-1)!,stances.map((v,i)=>btn(take('stance',i),v.text)).join('')));
   }else if(s.phase==='waterChoice'){

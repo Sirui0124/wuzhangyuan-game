@@ -6,7 +6,10 @@ const browser=await chromium.launch({channel:'chrome',headless:true});
 async function run(full) {
   const ctx=await browser.newContext({viewport:full?{width:1440,height:810}:{width:844,height:390},reducedMotion:'reduce'});
   try{
-    await ctx.addInitScript(()=>localStorage.setItem('jieting-camp-session-v3',JSON.stringify({version:3,state:{}})));
+    await ctx.addInitScript(()=>{
+      localStorage.setItem('wuzhang-runtime-mode-v1','offline');
+      localStorage.setItem('jieting-camp-session-v3',JSON.stringify({version:3,state:{}}));
+    });
     const page=await ctx.newPage();
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -26,6 +29,9 @@ async function run(full) {
     };
     await frame.locator('.dialogue-advance').waitFor();
     assert.equal(await frame.getByText(/续玩旧驻营/).count(),0);
+    const firstLine=await frame.locator('.dialogue-text').innerText();
+    await page.keyboard.press('Space');
+    assert.notEqual(await frame.locator('.dialogue-text').innerText(),firstLine);
     await read();await click('stance/0');await click('say/0');await read();
     const visit=async id=>{
 

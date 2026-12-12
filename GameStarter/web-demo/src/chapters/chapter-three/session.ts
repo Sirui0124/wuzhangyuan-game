@@ -44,7 +44,8 @@ export class JietingSession {
                 text = `再拨${troopWords(r.troops)}人下山。${task ? `照方才议定的，安排他们${task}。` : '照方才议定的安排交给王平。'}你把军令送去，等领队报明到营人数，再来回话。`;
             }
         }
-        return { ...raw, text: text.replaceAll('{below}', this.below.toLocaleString('en-US')).replaceAll('{above}', this.above.toLocaleString('en-US')) };
+        return { ...raw, text: text.replaceAll('{below}', troopWords(this.below)).replaceAll('{above}', troopWords(this.above))
+            .replaceAll('{reinforcements}', troopWords(this.state.roundResults[2]?.troops ?? 0)) };
     }
     get decision() { return (this.current.kind === 'choice' || this.current.kind === 'open') && !this.feedback ? projectDecision(this.current, this.options) : undefined; }
     get options() { return this.optionsFor(this.current); }
@@ -254,6 +255,7 @@ export class JietingSession {
     }
     private matches(c: JietingCondition): boolean {
         if ('flag' in c) return this.state.flags[c.flag] === (c.value ?? true);
+        if ('chosen' in c) return this.state.chosen.includes(c.chosen);
         if ('visitedPlace' in c) return this.state.visits.includes(c.visitedPlace);
         if ('not' in c) return !this.matches(c.not);
         if ('all' in c) return c.all.every(v => this.matches(v));
@@ -267,7 +269,14 @@ export class JietingSession {
             case 'ai': return this.mode.aiEnabled;
             case 'all-visits': return this.state.visits.length === 3;
             case 'water-protected': return Object.values(this.state.roundResults).some(r => r?.arrived && r.troops > 0 && r.tasks.includes('water'));
+            case 'water-order-pending': { const r = this.state.roundResults[2]; return !!r?.ordered && r.troops > 0 && r.tasks.includes('water'); }
+            case 'water-bowl-promised': {
+                const order = this.state.roundResults[2];
+                return this.state.visited.includes('JT-153') && this.state.visited.includes('JT-187')
+                    && !this.state.flags.waterReportSafe && !!order?.arrived && this.gate('water-order-pending');
+            }
             case 'r1-reinforced': return !!this.state.roundResults[1]?.arrived && this.state.roundResults[1].troops > 0;
+            case 'r2-dispatched': { const r = this.state.roundResults[2]; return !!r?.ordered && r.troops > 0; }
             case 'lure-entry': return this.below >= 10000;
             case 'reinforcement-target': return this.below >= REINFORCEMENT_TARGET;
             case 'ma-trust3': return this.scores.m >= 3;
